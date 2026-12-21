@@ -23,5 +23,6 @@
   @masonry path /masonry /masonry/* /csv /api/auth/callback/google
   reverse_proxy @masonry http://masonry-review.railway.internal:3000
 
+  rewrite /factorioio /factorioio/index.html
   file_server
 }
