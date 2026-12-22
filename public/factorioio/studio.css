@@ -144,6 +144,28 @@ header {
   color: var(--gold);
   background: #ffb64c15;
 }
+#factoryViews {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  padding: 3px;
+  background: #10151b;
+  border-radius: 8px;
+}
+#factoryViews button {
+  height: 30px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 13px;
+  color: #bdc6d3;
+}
+#factoryViews .item + .item {
+  margin-left: -9px;
+}
+#factoryViews [aria-pressed='true'] {
+  background: #333e4c;
+  color: white;
+}
 #quickCopy:disabled {
   display: none;
 }
@@ -930,6 +952,25 @@ progress::-moz-progress-bar {
 }
 #startFiles h3:first-child {
   margin-top: 8px;
+}
+@media (max-width: 740px) {
+  header:has(#factoryViews:not([hidden])) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 7px;
+  }
+  header:has(#factoryViews:not([hidden])) #file {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  #factoryViews {
+    flex-basis: 100%;
+    order: 1;
+  }
+  #factoryViews button {
+    flex: 1;
+    padding: 0 4px;
+  }
 }
 @media (max-width: 620px) {
   header {

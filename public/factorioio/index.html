@@ -58,13 +58,14 @@
       <button id="book" title="Switch book page" hidden>
         <span id="page"></span><i data-icon="down"></i>
       </button>
+      <nav id="factoryViews" aria-label="Factory blueprints" hidden></nav>
       <span id="saved" role="status"></span>
       <div class="actions">
         <button id="rates" title="I/O calculator" aria-controls="sidebar" aria-expanded="false">
           <i data-icon="io"></i>I/O
         </button>
         <button id="quickCopy" class="primary" title="Copy current blueprint" disabled>
-          <i data-icon="copy"></i>Copy
+          <i data-icon="copy"></i><span id="copyLabel">Copy</span>
         </button>
       </div>
     </header>
@@ -72,6 +73,7 @@
       <button id="create"><i data-icon="plus"></i>New blueprint</button>
       <button id="library"><i data-icon="book"></i>Library</button>
       <button id="import"><i data-icon="import"></i>Import</button>
+      <button id="copyPage" hidden><i data-icon="copy"></i>Copy page only</button>
       <button id="export"><i data-icon="export"></i>Export</button>
       <button id="editName"><i data-icon="pen"></i>Rename</button>
       <hr />
@@ -160,7 +162,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?v=4').catch((error) => {
+      import('/factorioio/studio.mjs?v=5').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

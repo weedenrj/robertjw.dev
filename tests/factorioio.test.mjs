@@ -7,6 +7,7 @@ import {
   encode,
   names,
   pages,
+  factoryViews,
   ports,
   rect,
   starter,
@@ -496,4 +497,19 @@ test('four-pack rate includes internal engines, both oil paths and the 2.1 pierc
     1,
   )
   assert.equal(evaluate(production(root, a)).rate * 60, 60)
+})
+
+test('paired factory books show both interiors and the exterior in blueprint order', async () => {
+  const science = pages(await read('Science-four.txt'))
+  const chips = pages(await read('Twin-factories.txt'))
+  assert.deepEqual(factoryViews(science), ['Lower A', 'Upper B', 'Outside'])
+  assert.deepEqual(factoryViews(chips), ['Left', 'Right', 'Outside'])
+  for (const pair of [science, chips]) {
+    for (const interior of pair.slice(0, 2))
+      assert.ok(interior.entities.some((e) => e.name === 'assembling-machine-2'))
+    assert.equal(pair[2].entities.filter((e) => e.name === 'factory-2').length, 2)
+    assert.equal(factoryViews(pair.toReversed()), null)
+  }
+  assert.equal(factoryViews(pages(await read('Nauvis-book.txt'))), null)
+  assert.equal(factoryViews([science[1]]), null)
 })

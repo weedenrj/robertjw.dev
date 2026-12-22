@@ -8,13 +8,13 @@ A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with
 
 Choose **Parts** to place more items. Right-drag to pan, scroll or pinch to zoom, and press F to fit. Press R to rotate, E to erase and Esc to finish. Double-click a machine to set its recipe. Use ? for shortcuts.
 
-Import a string, drop a text file, or open a sample in Library. **Copy blueprint** puts the current page on your clipboard for the Import string dialog in Factorio. **I/O** shows workshop estimates, adjustable inputs, hookups and **Copy entire book** for multi-page designs. Some samples use Factorissimo 3. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
+Import a string, drop a text file, or open a sample in Library. The yellow **Copy book** button copies every page together for the Import string dialog in Factorio. To copy one page, click the book title and choose **Copy page only**. For a standalone blueprint, use **Copy**. **I/O** shows production estimates, adjustable inputs and hookups. Some samples use Factorissimo 3. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
 
 Rates use base recipes without modules or beacons. They assume full power and working logistics. The two coal exits share one red belt with a combined limit of 30/s. The patch outline is an estimate. The oil calculator gives sulfur priority when water is supplied. Twin factory rates cover both floors together. Switching to crude estimates an external supply using basic processing.
 
 ## Workshop
 
-[Twin science · 90/min each](https://robertjw.dev/factorioio?plan=Science-four&page=3) uses two Factory 2 buildings. Place page 3 outside, page 1 in the lower building (A) and page 2 in the upper building (B). Keep north up. A makes red and green packs and belts engines to B for blue science. B also makes military packs. Send the upper output to lab W5 and the lower to W6.
+[Twin science · 90/min each](https://robertjw.dev/factorioio?plan=Science-four&page=3) uses two Factory 2 buildings. Import the book once. Place **Outside** (page 3) first. Switch pages with Shift + mouse wheel while holding the book and place [Lower A](https://robertjw.dev/factorioio?plan=Science-four&page=1) and [Upper B](https://robertjw.dev/factorioio?plan=Science-four&page=2) inside their respective buildings. Keep north up. A makes red and green packs and belts engines to B for blue science. B also makes military packs. Send the upper output to lab W5 and the lower to W6.
 
 Feed the west belts from top to bottom with 1.875 steel, 2.25 copper, 22.5 iron, 7.5 coal, 7.5 stone bricks, 2.25 red chips, 0.75 sulfur and 1.5 green chips per second. Use both lanes for iron. Smelt steel separately. At base speed, 15 steel furnaces consume another 9.375 iron/s to supply the two floors.
 

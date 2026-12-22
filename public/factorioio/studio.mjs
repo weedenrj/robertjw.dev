@@ -5,6 +5,7 @@ import {
   decode,
   encode,
   pages,
+  factoryViews,
   catalog,
   names,
   label,
@@ -149,6 +150,38 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = true
   }
 })
+// Keep both interiors one click away on the paired factory layouts.
+function setupBook(list) {
+  const book = !!root.blueprint_book
+  const views = $('#factoryViews')
+  const tabs = factoryViews(list)
+  views.hidden = !tabs
+  $('#book').hidden = !book || !!tabs
+  $('#copyPage').hidden = !book
+  const copy = $('#quickCopy')
+  copy.title = book ? 'Copy entire book' : 'Copy current blueprint'
+  copy.setAttribute('aria-label', copy.title)
+  $('#copyLabel').textContent = book ? 'Copy book' : 'Copy'
+  views.replaceChildren()
+  if (!tabs) return
+  tabs.forEach((label, i) => {
+    const button = document.createElement('button')
+    button.title = list[i].label
+    const icons =
+      i === 2 ? ['factory-2'] : (list[i].icons || []).slice(0, 2).map((icon) => icon?.signal?.name)
+    button.innerHTML = icons.map((name) => img(name, 19)).join('')
+    button.append(label)
+    button.onclick = () => {
+      if (i !== page) switchPage(i)
+    }
+    views.append(button)
+  })
+}
+function updateCopy() {
+  const empty = !(bp?.entities?.length || bp?.tiles?.length)
+  $('#copyPage').disabled = loadingPlan || empty
+  $('#quickCopy').disabled = loadingPlan || (empty && !root?.blueprint_book)
+}
 function update() {
   grid = spatialIndex(bp.entities)
   invalidate()
@@ -156,11 +189,12 @@ function update() {
   $('#editGoal input').placeholder = bp.entities?.length ? 'Set a goal…' : '50 red chips/min'
   $('#undo').disabled = !back.length
   $('#redo').disabled = !forward.length
-  $('#book').hidden = !root.blueprint_book
+  for (const [i, tab] of [...$('#factoryViews').children].entries())
+    tab.setAttribute('aria-pressed', String(i === page))
   $('#page').textContent =
     page + 1 + ' / ' + pages(root).length + '  ·  ' + (bp.label || 'Untitled')
   $('#export').disabled = !(bp.entities?.length || bp.tiles?.length || root.blueprint_book)
-  $('#quickCopy').disabled = loadingPlan || !(bp.entities?.length || bp.tiles?.length)
+  updateCopy()
   document.title = nameOf() + ' · Factorio IO'
   if (!$('#sidebar').hidden) rates()
   annotations = [...ports(bp), ...linePorts(bp)]
@@ -264,6 +298,7 @@ function openDoc(doc, id = newId(), i = 0, settings = {}) {
   if (dialog.open && $('#startFiles')) dialog.close()
   showPalette(false)
   $('#sidebar').hidden = true
+  setupBook(pages(doc))
   switchPage(i, false)
   if (id !== null) save()
   return true
@@ -354,7 +389,6 @@ function rates() {
     page,
     preferences,
     save: dirty,
-    copyBook: () => copyNow(true),
     togglePatch: () => paint(),
     clear: () => setGoal(''),
     place: (source) => {
@@ -651,6 +685,7 @@ function naming(currentPage = false) {
       checkpoint()
       bp.label = name
     } else root.blueprint_book.label = name
+    setupBook(pages(root))
     changed()
     save()
     dialog.close()
@@ -740,9 +775,9 @@ window.addEventListener('drop', async (e) => {
       toast(e.message)
     }
 })
-async function copyNow(book = false) {
-  if (loadingPlan || gesture) return
-  const data = book ? root : { blueprint: bp }
+async function copyNow(data) {
+  if (loadingPlan || gesture || !data) return
+  const book = !!data.blueprint_book
   const encoded = encode(data)
   try {
     // Safari requires the write itself to run within the click gesture.
@@ -753,7 +788,7 @@ async function copyNow(book = false) {
       const text = await encoded
       await navigator.clipboard.writeText(text)
     }
-    toast(book ? 'Book copied' : 'Blueprint copied')
+    toast(book ? 'Book copied · ' + pages(data).length + ' pages' : 'Blueprint copied')
   } catch {
     try {
       const text = await encoded
@@ -769,7 +804,8 @@ async function copyNow(book = false) {
     }
   }
 }
-$('#quickCopy').onclick = () => copyNow()
+$('#quickCopy').onclick = () => copyNow(root)
+$('#copyPage').onclick = () => copyNow({ blueprint: bp })
 let exportRequest = 0
 $('#export').onclick = async () => {
   modal(
@@ -778,7 +814,7 @@ $('#export').onclick = async () => {
       btn('pen', 'rename', 'Rename') +
       '</div>' +
       (root.blueprint_book
-        ? '<select id="scope" aria-label="Export scope"><option value="page">Current blueprint</option><option value="book">Entire book</option></select>'
+        ? '<select id="scope" aria-label="Export scope"><option value="book">Entire book</option><option value="page">Current blueprint</option></select>'
         : '') +
       '<textarea id="out" readonly aria-label="Blueprint string"></textarea><div class="actions"><button class="outline" id="download">Download .txt</button><button class="primary" id="copy">' +
       glyph('copy') +
@@ -786,7 +822,9 @@ $('#export').onclick = async () => {
   )
   $('#rename').onclick = () => naming($('#scope')?.value === 'page')
   async function fill() {
-    const data = $('#scope')?.value === 'book' ? root : { blueprint: bp }
+    const pageOnly = $('#scope')?.value === 'page'
+    const data = pageOnly ? { blueprint: bp } : root
+    $('#copy').className = pageOnly ? 'outline' : 'primary'
     const n = data.blueprint_book?.label || data.blueprint?.label || 'Blueprint'
     $('#outName').textContent = n
     $('#copy').disabled = $('#download').disabled = true
@@ -805,7 +843,7 @@ $('#export').onclick = async () => {
       try {
         await navigator.clipboard.writeText(text)
         dialog.close()
-        toast('Blueprint copied')
+        toast(data.blueprint_book ? 'Book copied' : 'Blueprint copied')
       } catch {
         $('#out').select()
         $('#copy').textContent = 'Press Ctrl+C'
@@ -1515,7 +1553,7 @@ async function openLinkedPlan() {
     toast(e.message)
   } finally {
     loadingPlan = false
-    $('#quickCopy').disabled = !(bp?.entities?.length || bp?.tiles?.length)
+    updateCopy()
   }
 }
 queueMicrotask(() => {

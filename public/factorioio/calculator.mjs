@@ -81,7 +81,6 @@ export function showRates({
   page,
   preferences,
   save,
-  copyBook,
   togglePatch,
   place,
   generate,
@@ -99,14 +98,10 @@ export function showRates({
   const prefs = (preferences[key] ??= {})
   const model = production(root, bp, prefs)
   const rerender = () =>
-    showRates({ root, bp, page, preferences, save, copyBook, togglePatch, place, generate, clear })
+    showRates({ root, bp, page, preferences, save, togglePatch, place, generate, clear })
   const scroll = panel.scrollTop
-  const book = root.blueprint_book
-    ? '<button class="outline wide" id="copyBook">Copy entire book</button>'
-    : ''
   if (!model) {
-    panel.innerHTML = '<p>Enter a rate and item, like 50 red chips/min.</p>' + book
-    if (book) el('#copyBook').onclick = copyBook
+    panel.innerHTML = '<p>Enter a rate and item, like 50 red chips/min.</p>'
     return
   }
   const { fields, item, icon, scope, crude } = model
@@ -149,7 +144,6 @@ export function showRates({
     (scope ? '<div class="rate-scope">' + scope + ' combined</div>' : '') +
     '<output id="result" aria-live="polite"></output><div id="rateDetails"></div>' +
     (four && description ? '<p id="hookup"></p>' : '') +
-    (four ? book : '') +
     '<h3>' +
     (research ? 'Research' : model.drills != null ? 'Mining' : 'Inputs per second') +
     '</h3>' +
@@ -186,10 +180,8 @@ export function showRates({
         '">Estimated patch</button>'
       : '') +
     (!four && description ? '<h3>Hookup</h3><p id="hookup"></p>' : '') +
-    (twins ? '<div id="perSide"></div>' : '') +
-    (four ? '' : book)
+    (twins ? '<div id="perSide"></div>' : '')
   if (description) el('#hookup').textContent = description
-  if (book) el('#copyBook').onclick = copyBook
   if (mine)
     el('#patch').onclick = () => {
       preferences.patch = preferences.patch === false

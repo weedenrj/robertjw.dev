@@ -160,6 +160,20 @@ export async function decode(text) {
   return root
 }
 
+export function factoryViews(list) {
+  if (list.length !== 3) return null
+  const [a, b, site] = list.map((p) => p.label)
+  if (site === 'Site | Twin science' && a === 'A | Red + green' && b === 'B | Blue + military')
+    return ['Lower A', 'Upper B', 'Outside']
+  if (
+    site === 'PAIR | green to red' &&
+    a === 'GREEN | circuits + cable' &&
+    b === 'RED | 112 assemblers'
+  )
+    return ['Left', 'Right', 'Outside']
+  return null
+}
+
 // Port legends live outside the exported game data. Hide them when the layout no longer matches.
 export function ports(bp) {
   const b = bounds(bp),
