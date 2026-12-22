@@ -18,158 +18,140 @@
     <section id="start" aria-label="Blueprints">
       <div class="launch">
         <h1>
-          <img width="44" height="44" src="/factorioio/mark.svg" alt="" /><span>Factorio<b>IO</b></span>
+          <img width="44" height="44" src="/factorioio/mark.svg" alt="" /><span
+            >Factorio<b>IO</b></span
+          >
         </h1>
         <div id="startActions" hidden>
+          <form id="startGoal" class="goal-entry">
+            <i data-icon="target"></i>
+            <input
+              type="text"
+              name="objective"
+              aria-label="Production goal"
+              maxlength="90"
+              placeholder="50 red chips/min"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button class="primary" title="Start with this goal"><i data-icon="arrow"></i></button>
+          </form>
+          <div id="startProblem" class="error" role="alert" hidden></div>
           <div class="start-row">
-            <button id="startNew" class="primary"><i data-icon="plus"></i>New blueprint</button>
-            <button id="startImport" class="outline"><i data-icon="import"></i>Import</button>
+            <button id="startNew" title="New blueprint"><i data-icon="plus"></i>Blank</button>
+            <button id="startImport"><i data-icon="import"></i>Import</button>
+            <button id="startLibrary"><i data-icon="book"></i>Library</button>
           </div>
-          <button id="startLibrary"><i data-icon="book"></i>Open library</button>
         </div>
         <p id="startError" hidden>The editor failed to load. <a href="">Retry</a></p>
         <noscript>Enable JavaScript to open the editor.</noscript>
       </div>
     </section>
     <header hidden>
-      <button class="brand" id="home" title="Back to start" aria-label="Back to start">
-        <img width="32" height="32" src="/factorioio/mark.svg" alt="" />
-        <b>Factorio<span>IO</span></b>
+      <button id="home" title="Back to start">
+        <img width="28" height="28" src="/factorioio/mark.svg" alt="Factorio IO" />
       </button>
-      <button id="file" title="Open blueprint library">
-        <span id="fileIcon"></span>
-        <span id="title"></span>
-        <i data-icon="down"></i>
+      <button id="file" title="Blueprint menu" popovertarget="menu">
+        <span id="title"></span><i data-icon="down"></i>
       </button>
-      <button id="editName" title="Rename blueprint"><i data-icon="pen"></i></button>
-      <span id="saved" role="status" title="Stored in this browser"></span>
+      <button id="book" title="Switch book page" hidden>
+        <span id="page"></span><i data-icon="down"></i>
+      </button>
+      <span id="saved" role="status"></span>
       <div class="actions">
-        <button id="create" title="New blueprint"><i data-icon="plus"></i><span>New</span></button>
-        <button class="outline" id="import" title="Import string or file">
-          <i data-icon="import"></i>
-          <span>Import</span>
+        <button id="rates" title="I/O calculator" aria-controls="sidebar" aria-expanded="false">
+          <i data-icon="io"></i>I/O
         </button>
-        <button class="outline" id="export" title="Export options">
-          <i data-icon="export"></i>
-          <span>Export</span>
-        </button>
-        <button class="primary" id="quickCopy" title="Copy current blueprint" disabled>
-          <i data-icon="copy"></i><span>Copy blueprint</span>
+        <button id="quickCopy" class="primary" title="Copy current blueprint" disabled>
+          <i data-icon="copy"></i>Copy
         </button>
       </div>
     </header>
+    <div id="menu" popover>
+      <button id="create"><i data-icon="plus"></i>New blueprint</button>
+      <button id="library"><i data-icon="book"></i>Library</button>
+      <button id="import"><i data-icon="import"></i>Import</button>
+      <button id="export"><i data-icon="export"></i>Export</button>
+      <button id="editName"><i data-icon="pen"></i>Rename</button>
+      <hr />
+      <button id="undo"><i data-icon="undo"></i>Undo<kbd>Ctrl Z</kbd></button>
+      <button id="redo"><i data-icon="redo"></i>Redo<kbd>Ctrl Y</kbd></button>
+      <button id="bill"><i data-icon="list"></i>Build list<kbd>B</kbd></button>
+      <button id="fit"><i data-icon="fit"></i>Fit to screen<kbd>F</kbd></button>
+      <button id="grid" aria-pressed="true"><i data-icon="grid"></i>Grid<kbd>G</kbd></button>
+      <button id="alt" aria-pressed="true">
+        <i data-icon="blocks"></i>Recipe icons<kbd>Alt</kbd>
+      </button>
+      <button id="help"><i data-icon="keyboard"></i>Shortcuts<kbd>?</kbd></button>
+      <footer>
+        <button id="credits">Icons © Wube</button>
+        <a
+          href="https://github.com/weedenrj/robertjw.dev/tree/main/public/factorioio"
+          target="_blank"
+          rel="noopener"
+          >Source ↗</a
+        >
+      </footer>
+    </div>
     <main hidden>
-      <aside id="sidebar">
-        <div class="tabs">
-          <button id="parts" class="active">Parts</button>
-          <button id="library">Library</button>
-          <button id="rates">Rates</button>
+      <aside id="sidebar" aria-label="I/O calculator" hidden>
+        <div class="line">
+          <h2>Production</h2>
+          <button id="closeRates" title="Close calculator"><i data-icon="close"></i></button>
         </div>
-        <div id="palette">
-          <label class="search">
-            <i data-icon="search"></i>
-            <input
-              id="query"
-              type="search"
-              placeholder="Search parts"
-              autocomplete="off"
-              aria-label="Search parts"
-            />
-            <kbd>/</kbd>
-          </label>
-          <div class="scroll" id="categories"></div>
-        </div>
-        <div id="shelf" hidden>
-          <button id="new" class="outline"><i data-icon="plus"></i>New blueprint</button>
-          <div class="scroll" id="files"></div>
-        </div>
-        <div id="calculator" class="scroll" hidden></div>
-        <footer>
-          <button id="credits" title="Artwork and licenses">Icons © Wube</button>
-          <a
-            href="https://github.com/weedenrj/robertjw.dev/tree/main/public/factorioio"
-            target="_blank"
-            rel="noopener"
-            title="Source code on GitHub"
-            >Source ↗</a
-          >
-          <button id="help" title="Keyboard shortcuts (?)">
-            <i data-icon="keyboard"></i>
-          </button>
-        </footer>
+        <form id="editGoal" class="goal-entry">
+          <input
+            type="text"
+            name="objective"
+            aria-label="Production goal"
+            maxlength="90"
+            placeholder="50 red chips/min"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button title="Apply goal"><i data-icon="arrow"></i></button>
+        </form>
+        <div id="problem" class="error" role="alert" hidden></div>
+        <div id="calculator" class="scroll"></div>
       </aside>
       <section id="desk" aria-label="Editor">
         <canvas id="surface" aria-hidden="true"></canvas>
         <canvas
           id="canvas"
           tabindex="0"
-          aria-label="Blueprint canvas. Scroll to zoom, middle drag to pan."
+          aria-label="Blueprint canvas. Right drag to pan, scroll to zoom."
         ></canvas>
-        <div class="float topLeft">
-          <button id="mobile" title="Toggle parts">
-            <i data-icon="blocks"></i>
-          </button>
-          <button id="book" hidden>
-            <i data-icon="book"></i>
-            <span id="page"></span>
-            <i data-icon="down"></i>
-          </button>
-          <div id="stats"></div>
-        </div>
-        <div class="float topRight dock">
-          <button id="alt" title="Recipe icons (Alt)" class="active" aria-label="Recipe icons">
-            ALT
-          </button>
-          <button id="grid" title="Grid (G)" class="active" aria-label="Grid">
-            <i data-icon="grid"></i>
-          </button>
-          <em></em>
-          <button id="bill" title="Build list (B)">
-            <i data-icon="list"></i>
-            <span>Build list</span>
-          </button>
-        </div>
         <div id="inspector" class="float panel" hidden></div>
         <div id="pages" class="float panel" hidden></div>
-        <div class="float dock history">
-          <button id="undo" title="Undo (Ctrl Z)">
-            <i data-icon="undo"></i>
-          </button>
-          <button id="redo" title="Redo (Ctrl Shift Z)">
-            <i data-icon="redo"></i>
-          </button>
+        <div class="float tools">
+          <div id="palette" class="panel" hidden>
+            <label class="search">
+              <i data-icon="search"></i>
+              <input
+                id="query"
+                type="search"
+                placeholder="Search parts"
+                autocomplete="off"
+                aria-label="Search parts"
+              />
+              <kbd>/</kbd>
+            </label>
+            <div class="scroll" id="categories"></div>
+          </div>
+          <div class="dock">
+            <button id="parts" aria-expanded="false" aria-controls="palette" title="Parts (/)">
+              <i data-icon="blocks"></i>Parts
+            </button>
+            <div id="quickParts"></div>
+            <em></em>
+            <button id="rotate" title="Rotate (R)" hidden><i data-icon="rotate"></i></button>
+            <button data-tool="erase" title="Erase (E)"><i data-icon="eraser"></i></button>
+            <button data-tool="select" title="Finish (Esc)" hidden>
+              <i data-icon="close"></i>
+            </button>
+          </div>
         </div>
-        <div class="float dock tools">
-          <button data-tool="select" title="Select & move (V)">
-            <i data-icon="pointer"></i>
-          </button>
-          <button data-tool="hand" title="Pan (H or hold Space)">
-            <i data-icon="hand"></i>
-          </button>
-          <button data-tool="pick" title="Pick part (Q)">
-            <i data-icon="pick"></i>
-          </button>
-          <button data-tool="erase" title="Erase (E or right drag)">
-            <i data-icon="eraser"></i>
-          </button>
-          <em></em>
-          <button id="rotate" title="Rotate (R)">
-            <i data-icon="rotate"></i>
-          </button>
-          <button id="fit" title="Fit blueprint (F)">
-            <i data-icon="fit"></i>
-          </button>
-        </div>
-        <div class="float dock zoom">
-          <button id="minus" title="Zoom out">
-            <i data-icon="minus"></i>
-          </button>
-          <button id="percent" title="Reset zoom"></button>
-          <button id="plus" title="Zoom in">
-            <i data-icon="plus"></i>
-          </button>
-        </div>
-        <div class="float" id="hint" hidden></div>
       </section>
     </main>
     <div class="float" id="notice" role="status" hidden></div>
@@ -178,7 +160,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?v=3').catch((error) => {
+      import('/factorioio/studio.mjs?v=4').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

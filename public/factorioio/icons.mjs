@@ -1,7 +1,9 @@
 const paths = {
   down: 'm6 9 6 6 6-6',
   close: 'm6 6 12 12M6 18 18 6',
-  minus: 'M5 12h14',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  io: 'M3 7h17m-5-5 5 5-5 5m6 5H4l5 5m-5-5 5-5',
+  target: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
   plus: 'M5 12h14M12 5v14',
   import: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   export: 'M12 15V3m5 5-5-5-5 5M4 15v5h16v-5',
@@ -18,7 +20,8 @@ const paths = {
   eraser: 'm3 14 11-11q1-1 2 0l5 5q1 1 0 2L11 20H8l-5-5q-1-1 0-1Zm5-5 7 7m-4 4h10',
   rotate: 'M20 10a8 8 0 1 0 0 5m0-11v6h-6',
   fit: 'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
-  keyboard: 'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+  keyboard:
+    'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
   copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
   trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   pen: 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',

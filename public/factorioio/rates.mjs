@@ -32,6 +32,34 @@ export function production(root, bp, settings = {}) {
   const count = machines([bp])
   const field = (label, cost) => [label, cost]
   const min = Math.min
+  const labs = bp.entities?.filter((e) => e.name === 'lab').length || 0
+  if (labs || bp.label === 'Research | 165 labs') {
+    const factory = bp.label === 'Research | 165 labs'
+    const laneLimit = factory ? 15 : Infinity
+    return {
+      key: 'research',
+      item: labs + ' labs',
+      icon: 'lab',
+      labs,
+      fields: [
+        ['Seconds per unit', 30],
+        ['Lab speed bonus %', 0],
+        ['Slowest pack/min', factory ? 900 : labs * 2],
+      ],
+      calculate: ([seconds, speed, supply]) => {
+        const capacity = (labs * (1 + speed / 100)) / Math.max(1, seconds)
+        const rate = min(capacity, supply / 60, laneLimit)
+        return {
+          rate,
+          limit: rate === capacity ? 'Labs' : rate === laneLimit ? 'Belt lane' : 'Pack supply',
+          details: [
+            ['Lab capacity', capacity * 60, '/min'],
+            ['Labs at full load', labs * 0.06, 'MW'],
+          ],
+        }
+      },
+    }
+  }
   if (count(drill) || isMine(bp)) {
     const exits = isMine(bp) ? (bp.label.includes('Two') ? 2 : 1) : 0
     const drills = count(drill),
@@ -69,7 +97,10 @@ export function production(root, bp, settings = {}) {
   const m = twins ? machines(book) : sciencePair ? machines(book.slice(3, 5)) : count
   // Derive input requirements for a unit of final output from the recipe chain.
   function model(key, item, icon, cap, inputs, extra = {}) {
-    const fields = inputs.map(([name, cost]) => [name, Math.ceil(cap * cost * 10000 - 1e-7) / 10000])
+    const fields = inputs.map(([name, cost]) => [
+      name,
+      Math.ceil(cap * cost * 10000 - 1e-7) / 10000,
+    ])
     return {
       key,
       item,
@@ -165,6 +196,26 @@ export function production(root, bp, settings = {}) {
       field('Copper plates', 1.5),
       field('Iron plates', 1),
     ])
+  }
+  if (m(oil) && m(plastic) && !m('sulfur')) {
+    const cap = min(m(oil) * 0.9, m(plastic) * 2)
+    return model(
+      'plastic',
+      'Plastic bars',
+      plastic,
+      cap,
+      [field('Crude oil', 10 / 0.45), field('Coal', 0.5)],
+      {
+        fields: [
+          ['Crude oil', 37.8],
+          ['Coal', cap / 2],
+        ],
+        details: (r) => [
+          ['Petroleum used', 10 * r, '/s'],
+          ['Coal used', r / 2, '/s'],
+        ],
+      },
+    )
   }
   if (m(oil) && m(plastic)) {
     const cap = min(m(oil) * 0.9, m(plastic) * 2)

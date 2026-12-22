@@ -5,7 +5,8 @@ export const catalog = {
     'transport-belt fast-transport-belt express-transport-belt splitter underground-belt fast-underground-belt express-underground-belt fast-splitter inserter fast-inserter long-handed-inserter bulk-inserter express-splitter small-electric-pole medium-electric-pole substation',
   Production:
     'assembling-machine-1 assembling-machine-2 assembling-machine-3 electric-mining-drill stone-furnace steel-furnace electric-furnace lab',
-  Fluids: 'pipe pipe-to-ground pump storage-tank pumpjack oil-refinery chemical-plant offshore-pump',
+  Fluids:
+    'pipe pipe-to-ground pump storage-tank pumpjack oil-refinery chemical-plant offshore-pump',
   Storage:
     'wooden-chest iron-chest steel-chest passive-provider-chest requester-chest storage-chest buffer-chest active-provider-chest',
   Power: 'big-electric-pole solar-panel accumulator steam-engine boiler small-lamp radar roboport',
@@ -107,7 +108,8 @@ async function stream(bytes, compress) {
 export async function encode(data) {
   const buf = await stream(new TextEncoder().encode(JSON.stringify(data)), true)
   let raw = ''
-  for (let i = 0; i < buf.length; i += 16384) raw += String.fromCharCode(...buf.subarray(i, i + 16384))
+  for (let i = 0; i < buf.length; i += 16384)
+    raw += String.fromCharCode(...buf.subarray(i, i + 16384))
   return '0' + btoa(raw)
 }
 export async function decode(text) {
@@ -212,6 +214,15 @@ export function ports(bp) {
     add(0.5, 17.5, 'sulfur', 'left', true)
     add(0.5, 19.5, 'plastic-bar', 'left', true)
   }
+  if (bp.label === 'Research | 165 labs' && b.w === 47 && b.h === 46) {
+    add(0.5, 36.5, ['chemical-science-pack', 'military-science-pack'])
+    add(0.5, 41.5, ['logistic-science-pack', 'automation-science-pack'])
+  }
+  if (bp.label === 'Plastic | Three wells' && b.w === 18 && b.h === 20) {
+    add(8.5, 0.5, 'crude-oil', 'top')
+    add(17.5, 14.5, 'coal', 'right')
+    add(0.5, 19.5, 'plastic-bar', 'left', true)
+  }
   return labels
 }
 export function starter() {
@@ -303,7 +314,8 @@ export function spatialIndex(entities = []) {
           for (const t of bins.get(key) || []) {
             if (ignore?.has(t)) continue
             const b = rect(t)
-            if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) return true
+            if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)
+              return true
           }
         })
       })

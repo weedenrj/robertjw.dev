@@ -2,11 +2,21 @@
 
 [Open the editor](https://robertjw.dev/factorioio) · [Westbound coal](https://robertjw.dev/factorioio?plan=Coal-west) · [Oil starter](https://robertjw.dev/factorioio?plan=First-oil) · [Twin factories](https://robertjw.dev/factorioio?plan=Twin-factories&page=3)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Start a new blueprint, import one or open the library. Click the Factorio IO logo to return to the start screen. Pick a part, drag to place it, and press R to rotate. Double-click a machine to set its recipe. Use F to fit the layout and ? for shortcuts.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://robertjw.dev/factorioio?goal=50+red+chips%2Fmin), a blank grid, an import, or a library design. The logo returns to the start screen. The blueprint name opens file and view options.
 
-Import a string, drop a text file, or open a sample in Library. **Copy blueprint** puts the current page on your clipboard for the Import string dialog in Factorio. **Rates** shows workshop estimates, adjustable inputs, hookups and **Copy entire book** for multi-page designs. Some samples use Factorissimo 3. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
+**I/O** shows the direct ingredients for your target and the capacity of placed machines. Enter rates per minute or per second. Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
+
+Choose **Parts** to place more items. Right-drag to pan, scroll or pinch to zoom, and press F to fit. Press R to rotate, E to erase and Esc to finish. Double-click a machine to set its recipe. Use ? for shortcuts.
+
+Import a string, drop a text file, or open a sample in Library. **Copy blueprint** puts the current page on your clipboard for the Import string dialog in Factorio. **I/O** shows workshop estimates, adjustable inputs, hookups and **Copy entire book** for multi-page designs. Some samples use Factorissimo 3. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
 
 Rates use base recipes without modules or beacons. They assume full power and working logistics. The two coal exits share one red belt with a combined limit of 30/s. The patch outline is an estimate. The oil calculator gives sulfur priority when water is supplied. Twin factory rates cover both floors together. Switching to crude estimates an external supply using basic processing.
+
+## Workshop
+
+[Research · 165 labs](https://robertjw.dev/factorioio?plan=Research-165) fills a 46 × 46 Factory 2 floor. Align the two belt ends with the bottom two west ports. Feed blue and military science on separate lanes at W5. Feed green and red on separate lanes at W6. Supply power outside. The labs alone draw 9.9 MW at full load. In a Factorio 2.1.28 and Factorissimo 3.12.5 test, the warmed-up floor reached 330 of each required pack/min on 30-second units with full supply and no lab speed upgrades. I/O estimates one of each required pack per unit. Enter the supply of the slowest pack the technology uses.
+
+[Plastic · Three wells](https://robertjw.dev/factorioio?plan=Plastic-max) sends all the gas from two basic refineries to plastic. Adjust crude and coal in I/O. At 37.8 crude/s the recipe limit is 102.06 bars/min.
 
 ## Privacy
 

@@ -12,6 +12,7 @@ import {
   starter,
   shouldResume,
   empty,
+  spatialIndex,
 } from '../public/factorioio/core.mjs'
 import {
   imageURL,
@@ -23,6 +24,15 @@ import {
   refining,
 } from '../public/factorioio/inventory.mjs'
 import { production, evaluate } from '../public/factorioio/rates.mjs'
+
+import {
+  parseGoal,
+  goalText,
+  goalItems,
+  planGoal,
+  buildLine,
+  linePorts,
+} from '../public/factorioio/goals.mjs'
 
 const library = new URL('../public/factorioio/blueprints/', import.meta.url)
 const read = async (name) => decode(await readFile(new URL(name, library), 'utf8'))
@@ -237,4 +247,156 @@ test('the start screen replaces empty layouts and the original automatic demo', 
     shouldResume('book', { blueprint_book: { blueprints: [empty('Empty'), starter()] } }),
     true,
   )
+})
+
+test('goals recognize common names, plural forms and units, and reject malformed targets', () => {
+  const goal = parseGoal('50 red chip /min')
+  assert.deepEqual(goal, { item: 'advanced-circuit', amount: 50, unit: 'min' })
+  for (const text of [
+    '50 red chips/min',
+    '50 Advanced Circuits per minute',
+    '50 advanced-circuit',
+    '50 red circuits/m',
+  ])
+    assert.deepEqual(parseGoal(text), goal)
+  for (const text of [
+    '-1 red chip',
+    '0 red chip',
+    '1e10 red chips',
+    'red chips',
+    '10 unlisted items/min',
+    '2 gears per month',
+  ])
+    assert.equal(parseGoal(text), null)
+  assert.equal(parseGoal('1.5 green chips/sec').unit, 's')
+  for (const item of goalItems) {
+    const target = { item, amount: 50, unit: 'min' }
+    assert.deepEqual(parseGoal(goalText(target)), target)
+    const plan = planGoal(target)
+    assert.ok(imageURL(item) && imageURL(plan.machine))
+    for (const input of plan.inputs) assert.ok(imageURL(input.item))
+    const stamp = { name: plan.machine, recipe: plan.recipe }
+    const projected = planGoal(target, { entities: Array(plan.needed).fill(stamp) })
+    assert.ok(projected.capacity >= 50 - 1e-8)
+    assert.ok(projected.capacity - plan.each < 50)
+  }
+})
+test('red circuit objective sizes an editable seven-assembler line and updates after removal', async () => {
+  const goal = parseGoal('50 red chip /min')
+  const p = planGoal(goal)
+  assert.equal(p.needed, 7)
+  assert.deepEqual(
+    p.inputs.map((i) => [i.item, i.rate]),
+    [
+      ['electronic-circuit', 100],
+      ['plastic-bar', 100],
+      ['copper-cable', 200],
+    ],
+  )
+  const root = empty('Chips'),
+    b = root.blueprint
+  Object.assign(b, buildLine(goal))
+  assert.deepEqual(await decode(await encode(root)), root)
+  assert.equal(planGoal(goal, b).capacity, 52.5)
+  assert.equal(b.entities.length, 135)
+  assert.deepEqual(
+    linePorts(b).map((p) => p.id),
+    ['electronic-circuit', 'plastic-bar', 'copper-cable', 'advanced-circuit'],
+  )
+  b.entities.splice(
+    b.entities.findIndex((e) => e.recipe),
+    1,
+  )
+  assert.equal(planGoal(goal, b).extra, 1)
+  assert.equal(planGoal(goal, b).capacity, 45)
+  assert.equal(planGoal(parseGoal('1 blue science/s')).needed, 16)
+  assert.equal(planGoal(parseGoal('5 plastic/s')).needed, 3)
+  assert.throws(() => buildLine(parseGoal('90 blue chips/min')))
+  assert.throws(() => buildLine(parseGoal('40000 red chips/min')))
+})
+function verifyTiles(b) {
+  const grid = spatialIndex()
+  for (const e of b.entities) {
+    assert.equal(grid.conflicts([e]), false, e.name + ' #' + e.entity_number)
+    grid.insert(e)
+  }
+  return grid
+}
+test('supported belt lines have no tile conflicts, dangling wires or unpowered machines', () => {
+  for (const item of goalItems) {
+    const goal = { item, amount: 50, unit: 'min' }
+    if (!planGoal(goal).inline) continue
+    const b = buildLine(goal)
+    verifyTiles(b)
+    const poles = b.entities.filter((e) => e.name === 'medium-electric-pole')
+    for (const e of b.entities.filter((e) => e.recipe || e.name.endsWith('inserter'))) {
+      assert.ok(
+        poles.some(
+          (p) =>
+            Math.abs(e.position.x - p.position.x) <= 3 &&
+            Math.abs(e.position.y - p.position.y) <= 3,
+        ),
+        item,
+      )
+    }
+    const ids = new Set(poles.map((p) => p.entity_number))
+    for (const [a, , end] of b.wires) assert.ok(ids.has(a) && ids.has(end))
+  }
+})
+test('research lab layout fits Factory 2 and connects W5/W6 with red belts', async () => {
+  const root = await read('Research-165.txt'),
+    b = root.blueprint
+  assert.deepEqual(bounds(b), { x: -1, y: 0, w: 47, h: 46 })
+  const grid = verifyTiles(b)
+  const labs = b.entities.filter((e) => e.name === 'lab')
+  assert.equal(labs.length, 165)
+  assert.equal(b.entities.length, 503)
+  assert.deepEqual(
+    b.entities
+      .filter((e) => e.position.x < 0)
+      .map((e) => [e.position.x, e.position.y, e.name, e.direction]),
+    [
+      [-0.5, 36.5, 'fast-transport-belt', 4],
+      [-0.5, 41.5, 'fast-transport-belt', 4],
+    ],
+  )
+  assert.deepEqual(
+    ports(b).map((p) => p.id),
+    [
+      ['chemical-science-pack', 'military-science-pack'],
+      ['logistic-science-pack', 'automation-science-pack'],
+    ],
+  )
+  const fed = new Set()
+  for (const e of b.entities.filter((e) => e.name.endsWith('inserter'))) {
+    const dy = (e.direction === 8 ? -1 : 1) * (e.name === 'fast-inserter' ? 1 : 2)
+    const dest = grid.hit({ x: e.position.x, y: e.position.y + dy }),
+      src = grid.hit({ x: e.position.x, y: e.position.y - dy })
+    assert.equal(dest?.name, 'lab')
+    assert.ok(['lab', 'fast-transport-belt'].includes(src?.name))
+    fed.add(dest)
+  }
+  assert.equal(fed.size, 165)
+  const model = production(root, b)
+  assert.equal(evaluate(model).rate * 60, 330)
+  assert.equal(evaluate(model, [15, 0, 900]).rate * 60, 660)
+  assert.equal(evaluate(model, [30, 50, 900]).rate * 60, 495)
+  assert.equal(evaluate(model, [30, 50, 75]).rate * 60, 75)
+  assert.equal(evaluate(model, [15, 100, 1200]).limit, 'Belt lane')
+  assert.equal(evaluate(model, [30, 0, 0]).rate, 0)
+  assert.equal(evaluate(model).details[1][1], 9.9)
+})
+test('three-well plastic uses no sulfur or water and caps at two basic refineries', async () => {
+  const root = await read('Plastic-max.txt'),
+    b = root.blueprint
+  verifyTiles(b)
+  assert.deepEqual(
+    ports(b).map((p) => p.id),
+    ['crude-oil', 'coal', 'plastic-bar'],
+  )
+  const p = production(root, b)
+  assert.equal(p.fields.length, 2)
+  assert.ok(Math.abs(evaluate(p).rate * 60 - 102.06) < 1e-6)
+  assert.equal(evaluate(p, [40, 1]).rate, 1.8)
+  assert.equal(evaluate(p, [40, 0.5]).rate, 1)
 })
