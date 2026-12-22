@@ -479,7 +479,7 @@ details p,
   }
 
   nav {
-    gap: 12px;
+    gap: 12px 10px;
     font-size: 0.95rem;
   }
 
