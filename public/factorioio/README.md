@@ -2,7 +2,7 @@
 
 [Open the editor](https://www.robertjw.dev/beltprint)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a saved design. The logo takes you home. The blueprint name opens file and view options.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a saved design. Use the crane logo or your browser’s Back button to go home. Forward reopens the draft. The blueprint name opens file and view options.
 
 ## Your library
 

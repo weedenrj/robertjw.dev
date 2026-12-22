@@ -10,7 +10,7 @@
     <link rel="canonical" href="https://www.robertjw.dev/beltprint" />
     <link rel="stylesheet" href="/factorioio/studio.css?r=14" />
     <link rel="stylesheet" href="/factorioio/library.css?r=14" />
-    <link rel="icon" href="/factorioio/mark.svg" />
+    <link rel="icon" href="/factorioio/mark.svg?r=2" type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Beltprint" />
     <meta property="og:url" content="https://www.robertjw.dev/beltprint" />
@@ -54,7 +54,7 @@
     <section id="start" aria-label="Blueprints">
       <div class="launch">
         <h1>
-          <img width="44" height="44" src="/factorioio/mark.svg" alt="" />
+          <img width="44" height="44" src="/factorioio/mark.svg?r=2" alt="" />
           <span>Belt<b>print</b></span>
         </h1>
         <p class="tagline">Free Factorio blueprint editor and production calculator</p>
@@ -83,8 +83,8 @@
     </section>
     <header hidden>
       <div class="bar frame">
-        <button id="home" title="Back to start">
-          <img width="28" height="28" src="/factorioio/mark.svg" alt="Beltprint" />
+        <button id="home" title="Beltprint home">
+          <img width="28" height="28" src="/factorioio/mark.svg?r=2" alt="Beltprint" />
         </button>
         <button id="file" title="Blueprint menu" popovertarget="menu">
           <span id="title"></span><i data-icon="down"></i>
@@ -304,7 +304,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?r=14').catch((error) => {
+      import('/factorioio/studio.mjs?r=15').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

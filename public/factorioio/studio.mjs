@@ -124,6 +124,7 @@ function save() {
   }
 }
 function dirty() {
+  if (history.state?.blank) history.replaceState({ editor: true, draft: docId }, '')
   unsaved = true
   $('#saved').dataset.state = 'busy'
   $('#saved').textContent = 'Saving…'
@@ -310,30 +311,36 @@ function showHome() {
   else $('#startActions').hidden = false
 }
 
+function canLeaveDraft() {
+  return !unsaved || save() || confirm('Your changes could not be saved. Discard this draft?')
+}
+
 function startScreen(newFactory = false) {
-  if (unsaved && !save()) return
+  // A belt stroke changes the grid before pointerup marks the draft dirty.
+  finish(true)
+  if (!canLeaveDraft()) return false
+  // Leaving through the library picker also consumes the editor entry.
+  if (history.state?.editor) history.back()
+  unsaved = false
+  for (const popover of all(':popover-open')) popover.hidePopover()
+  dialog.close()
   root = bp = docId = undefined
+  designPreview = undefined
   histories = new Map()
   $('header').hidden = $('main').hidden = true
   $('#start').hidden = false
   $('#notice').hidden = true
   document.title = startTitle
-  history.replaceState(null, '', location.pathname)
   $('#startGoal').fill()
   $('#startProblem').hidden = true
   $('#startActions').hidden = !newFactory
   if (!newFactory && !libraryWindow.open) showHome()
   if (!$('#startActions').hidden) $('#startGoal .pick').focus({ preventScroll: true })
+  return true
 }
 
 function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
-  if (
-    root &&
-    unsaved &&
-    !save() &&
-    !confirm('Your changes could not be saved. Discard this draft?')
-  )
-    return false
+  if (!canLeaveDraft()) return false
   clearTimeout(saver)
   unsaved = false
   $('#saved').textContent = ''
@@ -350,8 +357,13 @@ function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
   for (const id of ['#menu', '#copyMenu']) if ($(id).matches(':popover-open')) $(id).hidePopover()
   setupBook(pages(doc))
   switchPage(i, false)
-  // Reload the current tab in place without making new visits open its last draft.
-  history.replaceState({ draft: docId }, '', location.pathname)
+  // Keep one editor entry above home, even when switching drafts or reloading a file.
+  const state = { editor: true, draft: docId, blank: id === null }
+  if (history.state?.editor) history.replaceState(state, '', location.pathname)
+  else {
+    history.replaceState(null, '', location.pathname)
+    history.pushState(state, '')
+  }
   if (saved) markSaved()
   else if (id !== null) save()
   return true
@@ -847,7 +859,7 @@ if (window.updates) {
   window.addEventListener('before-reload', () => {
     if (!clean()) return
     const query = new URLSearchParams({ plan: designPreview.name, page: page + 1 })
-    history.replaceState(null, '', '?' + query)
+    history.replaceState(history.state, '', '?' + query)
   })
 }
 async function readDesign(name) {
@@ -1055,7 +1067,7 @@ function importDialog(input = '') {
 $('#import').onclick = $('#startImport').onclick = () => importDialog()
 $('#startLibrary').onclick = () => startLibrary()
 $('#startNew').onclick = () => openDoc(empty('Untitled blueprint'), null)
-$('#home').onclick = () => startScreen()
+$('#home').onclick = () => history.back()
 window.addEventListener('paste', (e) => {
   if (dialog.open || e.target.matches('input,textarea,select')) return
   const str = e.clipboardData.getData('text').trim()
@@ -1853,6 +1865,27 @@ window.onblur = () => {
 resize()
 const params = new URLSearchParams(location.search)
 const importing = window.updates && params.get('import') === 'designs'
+function restoreEditor(state) {
+  if (state.draft === docId) return
+  if (state.blank && !store.get(state.draft)) openDoc(empty('Untitled blueprint'), null)
+  else load(state.draft)
+  libraryWindow.close()
+  dialog.close()
+}
+window.addEventListener('popstate', ({ state }) => {
+  if (state?.editor) {
+    try {
+      restoreEditor(state)
+    } catch {
+      // A draft can be deleted while it is in the Forward history.
+      history.back()
+      toast('This draft is no longer available.')
+    }
+  } else if (root) {
+    if (!startScreen()) return history.forward()
+    if (libraryWindow.matches(':modal')) libraryWindow.close()
+  }
+})
 function resume() {
   try {
     store.seed()
@@ -1860,16 +1893,13 @@ function resume() {
     // A full profile can still have readable drafts.
   }
   try {
-    const last = history.state?.draft
-    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
-    if (last && reload && !importing && !params.has('plan') && !params.has('goal')) {
-      const saved = store.read(last)
-      openDoc(saved.root, last, saved.page, saved.preferences, true)
-    }
+    const navigation = performance.getEntriesByType('navigation')[0]?.type
+    const linked = importing || params.has('plan') || params.has('goal')
+    if (history.state?.draft && navigation !== 'navigate' && !linked) restoreEditor(history.state)
   } catch {
     // The start screen still works when browser storage is blocked.
   }
-  if (!root && history.state?.draft) history.replaceState(null, '')
+  if (!root && history.state?.draft && !params.has('plan')) history.replaceState(null, '')
 }
 async function openLinkedPlan() {
   if (importing) return importLocalDesigns()
