@@ -58,15 +58,37 @@ function watchPorts(spotlight, rest) {
   }
 }
 
-function showGoal({ target: plan, summary }, bp, place, generate, report, spotlight) {
-  const { machine, inputs, amount, unit, capacity, placed, needed, item, recipe, each, extra } =
-    plan
-  const complete = capacity + 1e-9 >= amount
+const changeTarget = `<button id="changeTarget" title="Edit target" aria-label="Edit target">${glyph('pen', 16)}</button>`
+
+function comparison({ amount, unit }, value) {
+  const complete = value + 1e-9 >= amount
+  const text = complete ? 'Target met' : fmt(amount - value) + '/' + unit + ' short'
+  const html = `<strong>${fmt(value)}</strong><span> of ${fmt(amount)} / ${unit}</span>
+    <progress max="${amount}" value="${Math.min(amount, value)}" aria-label="Target progress" class="${complete ? 'met' : ''}"></progress>`
+  const label = fmt(value) + ' of ' + fmt(amount) + '/' + unit
+  return { complete, text, html, label, tone: complete ? 'ok' : 'short' }
+}
+
+function stamp(plan) {
+  const { machine, item, placed, each, capacity, needed, extra } = plan
   const mixed = Math.abs(placed * each - capacity) > 1e-7
+  const count = mixed ? '+' + fmt(extra) : fmt(placed) + ' / ' + fmt(needed)
+  return `<h3>Machines</h3>
+    <button id="stamp" class="rate-row" title="Place ${title(machine)} · ${title(item)}">
+      ${itemIcon(machine, 26)}<span>${title(machine)}</span><b>${count}</b>${glyph('plus', 15)}
+    </button>`
+}
+
+function placement({ machine, recipe }, place) {
+  return () => place({ name: machine, direction: 0, ...(recipe ? { recipe } : {}) })
+}
+
+function showGoal({ target: plan, summary }, bp, place, generate, report, spotlight) {
+  const { machine, inputs, amount, unit, capacity, placed, item, extra } = plan
+  const progress = comparison(plan, capacity)
   const canBuild =
     plan.inline && !bp.entities?.length && !bp.tiles?.length && !bp.description && !bp.wires?.length
   const machineLabel = title(machine)
-  const count = mixed ? '+' + fmt(extra) : fmt(placed) + ' / ' + fmt(needed)
   const assumption =
     machine === 'electric-mining-drill'
       ? 'Counts all drills on this ore.'
@@ -75,16 +97,10 @@ function showGoal({ target: plan, summary }, bp, place, generate, report, spotli
         : 'Base speed with full supply.'
   const missing = extra + ' × ' + machineLabel
   panel.innerHTML = `
-    <div class="rate-title">${itemIcon(item, 30)}<b>${summary.item}</b></div>
-    <output id="result">
-      <strong>${fmt(capacity)}</strong><span> of ${fmt(amount)} / ${unit}</span>
-      <progress max="${amount}" value="${Math.min(amount, capacity)}" aria-label="Target progress" class="${complete ? 'met' : ''}"></progress>
-    </output>
-    ${complete ? status('ok', 'Target met', 'With every input below supplied') : status('short', (placed ? 'Add ' : 'Needs ') + missing, placed ? 'to reach ' + fmt(amount) + '/' + unit : '')}
-    <h3>Machines</h3>
-    <button id="stamp" class="rate-row" title="Place ${machineLabel} · ${summary.item}">
-      ${itemIcon(machine, 26)}<span>${machineLabel}</span><b>${count}</b>${glyph('plus', 15)}
-    </button>
+    <div class="rate-title">${itemIcon(item, 30)}<b>${summary.item}</b>${changeTarget}</div>
+    <output id="result">${progress.html}</output>
+    ${progress.complete ? status('ok', 'Target met at full supply') : status('short', (placed ? 'Add ' : 'Needs ') + missing, placed ? 'to reach ' + fmt(amount) + '/' + unit : '')}
+    ${stamp(plan)}
     ${canBuild ? '<button id="generate" class="outline wide">Build line</button>' : ''}
     ${
       inputs.length
@@ -97,16 +113,16 @@ function showGoal({ target: plan, summary }, bp, place, generate, report, spotli
         : ''
     }
     <p>${assumption} No modules.</p>`
-  const start = () => place({ name: machine, direction: 0, ...(recipe ? { recipe } : {}) })
+  const start = placement(plan, place)
   el('#stamp').onclick = start
   if (canBuild) el('#generate').onclick = generate
   watchPorts(spotlight, () => null)
   spotlight(null)
   report({
     item,
-    value: summary.out,
-    text: complete ? 'Target met' : 'Needs ' + missing,
-    tone: complete ? 'ok' : 'short',
+    value: progress.label,
+    text: progress.complete ? 'Target met at full supply' : 'Needs ' + missing,
+    tone: progress.tone,
     goal: { text: goalText(plan), missing, machineLabel, start },
     build: canBuild ? generate : null,
   })
@@ -126,19 +142,20 @@ export function showRates({
   spotlight,
 }) {
   const output = pageProduction(root, bp, page, preferences)
-  if (output.target) return showGoal(output, bp, place, generate, report, spotlight)
-  const { model, key } = output
+  const { model, key, target } = output
+  if (target && !model) return showGoal(output, bp, place, generate, report, spotlight)
   const rerender = () =>
     showRates({ root, bp, page, preferences, save, togglePatch, place, generate, report, spotlight })
   const scroll = panel.scrollTop
   if (!model) {
     panel.innerHTML =
-      '<p>Set a target above to see the inputs and machines it needs. Existing designs show estimates when their recipes are recognized.</p>'
+      '<p>Choose Set target in the blueprint menu to plan a line. Recognized recipes show production estimates here.</p>'
     spotlight(null)
     report(null)
     return
   }
-  const { fields, item, icon, scope, crude } = model
+  const { fields, scope, crude } = model
+  const { item, icon } = output.summary
   const twins = key === 'pair'
   const four = key === 'four'
   const brick = key === 'brick'
@@ -189,9 +206,11 @@ export function showRates({
     '<b>' +
     item +
     '</b>' +
+    (target ? changeTarget : '') +
     (scope ? '<small>' + scope + ' combined</small>' : '') +
     '</div>' +
     '<output id="result" aria-live="polite"></output><div id="limit"></div>' +
+    (target?.placed && !scope && !four ? stamp(target) : '') +
     (four && description ? '<p id="hookup"></p>' : '') +
     '<h3>' +
     (research ? 'Research' : model.drills != null ? 'Mining' : 'Inputs') +
@@ -235,6 +254,7 @@ export function showRates({
     (!four && description ? '<h3>Hookup</h3><p id="hookup"></p>' : '') +
     (twins ? '<div id="perSide"></div>' : '') +
     '<h3>Details</h3><div id="rateDetails"></div><p id="formula"></p>'
+  if (el('#stamp')) el('#stamp').onclick = placement(target, place)
   if (description) el('#hookup').textContent = description
   if (mine)
     el('#patch').onclick = () => {
@@ -283,40 +303,34 @@ export function showRates({
     (mine || research || model.key === 'plastic' ? '' : ' Recipe limits, no modules.')
   el('#formula').hidden = !el('#formula').textContent
   const controls = [...panel.querySelectorAll('.feed input')]
+  const seconds = target?.unit === 's' ? 1 : 60
+  const required = target ? target.amount / seconds : model.cap
   let bottleneck = null
-  function refresh({ rate, limit, details, summary, values }) {
+  function refresh({ rate, value, limit, details, summary, values }) {
     const builtIn = ['Machines', 'Drill speed', 'Labs'].includes(limit)
     // Some limits name a stage downstream of the input that starves it.
     const cause = { 'Pack supply': 'Slowest pack/min', 'Gas after sulfur': 'Crude oil' }[limit]
     const tight = builtIn ? -1 : fields.findIndex(([name]) => name === (cause || limit))
     const eps = 1e-6
     const short = (model.costs || []).filter(
-      (cost, i) => Number(values[i]) + eps < model.cap * cost,
+      (cost, i) => Number(values[i]) + eps < required * cost,
     ).length
-    el('#result').innerHTML =
-      '<strong>' +
-      fmt(rate * 60) +
-      '</strong><span> / min' +
-      output.each +
-      '</span><em>' +
-      fmt(rate) +
-      '/s</em>' +
-      (model.cap
-        ? '<progress max="' +
-          model.cap +
-          '" value="' +
-          Math.min(rate, model.cap) +
-          '" class="' +
-          (builtIn ? 'met' : '') +
-          '" aria-label="Share of full speed"></progress>'
-        : '')
-    const full = model.cap ? fmt(model.cap * 60) + '/min' : ''
+    const progress = target && comparison(target, value)
+    el('#result').innerHTML = progress
+      ? progress.html
+      : `<strong>${fmt(value)}</strong><span> / min${output.each}</span><em>${fmt(rate)}/s</em>` +
+        (model.cap
+          ? `<progress max="${model.cap}" value="${Math.min(rate, model.cap)}" class="${builtIn ? 'met' : ''}" aria-label="Share of full speed"></progress>`
+          : '')
     let note = ''
-    if (tight >= 0 && model.costs) {
-      const more = model.cap * model.costs[tight] - Number(values[tight])
+    if (target && model.costs && !builtIn && required > model.cap + eps) {
+      note = 'Capacity is ' + fmt(model.cap * seconds) + '/' + target.unit
+    } else if (tight >= 0 && model.costs && short) {
+      const full = target ? fmt(target.amount) + '/' + target.unit : fmt(model.cap * 60) + '/min'
+      const more = required * model.costs[tight] - Number(values[tight])
       note =
         short > 1
-          ? short + ' inputs are below full speed (' + full + ')'
+          ? short + ' inputs are too low for ' + full
           : 'Add ' + fmt(more) + '/s to reach ' + full
     }
     const idle = model.cap === 0
@@ -327,13 +341,15 @@ export function showRates({
         ? 'At capacity'
         : 'Bottleneck: ' + plain(limit).toLowerCase()
     const tone = builtIn && !idle ? 'ok' : 'short'
-    el('#limit').innerHTML = status(tone, text, note)
+    el('#limit').innerHTML = progress
+      ? status(progress.tone, progress.text, [text, note].filter(Boolean).join(' · '))
+      : status(tone, text, note)
     panel.querySelectorAll('.feed').forEach((feed, i) => {
       feed.classList.toggle('tight', i === tight)
       const need = feed.querySelector('.need')
       need.hidden = !model.costs
       if (!model.costs) return
-      const goal = model.cap * model.costs[i],
+      const goal = required * model.costs[i],
         value = Math.max(0, Number(values[i]) || 0)
       const low = value + eps < goal
       const bar = need.querySelector('progress')
@@ -341,7 +357,7 @@ export function showRates({
       bar.className = low ? '' : 'met'
       bar.setAttribute('aria-label', fields[i][0] + ' supply')
       need.querySelector('small').textContent = low
-        ? 'Full speed needs ' + fmt(goal) + '/s'
+        ? (target ? 'Target needs ' : 'Full speed needs ') + fmt(goal) + '/s'
         : 'Uses ' + fmt(rate * model.costs[i]) + '/s'
     })
     el('#resetRate').hidden = values.every((v, i) => Number(v) === fields[i][1])
@@ -361,7 +377,12 @@ export function showRates({
         .join('')
     const active = document.activeElement?.closest?.('#calculator [data-item]')
     spotlight(active?.dataset.item || bottleneck)
-    report({ item: icon, value: summary.out, text, tone })
+    report({
+      item: icon,
+      value: progress?.label ?? summary.out,
+      text: progress?.text ?? text,
+      tone: progress?.tone ?? tone,
+    })
   }
   watchPorts(spotlight, () => bottleneck)
   controls.forEach((c, i) => {

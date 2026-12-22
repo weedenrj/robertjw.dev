@@ -8,8 +8,8 @@
     <meta name="theme-color" content="#313031" />
     <meta name="referrer" content="no-referrer" />
     <link rel="canonical" href="https://www.robertjw.dev/beltprint" />
-    <link rel="stylesheet" href="/factorioio/studio.css?r=12" />
-    <link rel="stylesheet" href="/factorioio/library.css?r=12" />
+    <link rel="stylesheet" href="/factorioio/studio.css?r=14" />
+    <link rel="stylesheet" href="/factorioio/library.css?r=14" />
     <link rel="icon" href="/factorioio/mark.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Beltprint" />
@@ -76,7 +76,6 @@
               <button id="startLibrary" class="outline"><i data-icon="book"></i>Library</button>
             </div>
           </div>
-          <div id="recent" class="frame" hidden></div>
         </div>
         <p id="startError" hidden>The editor failed to load. <a href="">Retry</a></p>
         <noscript>Enable JavaScript to open the editor.</noscript>
@@ -138,6 +137,7 @@
       <hr />
       <button id="editName"><i data-icon="pen"></i><span id="renameLabel">Rename</span></button>
       <button id="editPage" hidden><i data-icon="pen"></i>Rename this page</button>
+      <button id="targetMenu"><i data-icon="target"></i><span>Set target</span></button>
       <button id="bill"><i data-icon="list"></i>Build list<kbd>B</kbd></button>
       <button id="grid" aria-pressed="true"><i data-icon="grid"></i>Grid<kbd>G</kbd></button>
       <button id="alt" aria-pressed="true">
@@ -185,12 +185,11 @@
           <button id="closeRates" title="Close panel"><i data-icon="close"></i></button>
         </div>
         <div id="goalBox" hidden>
-          <h3>Target<button type="button" id="clearGoal">Remove</button></h3>
+          <h3>Target<button type="button" id="clearGoal">Remove</button><button type="button" id="cancelGoal">Cancel</button></h3>
           <form id="editGoal" class="target"></form>
         </div>
         <div id="problem" class="error" role="alert" hidden></div>
         <div id="calculator" class="scroll"></div>
-        <button id="addGoal" hidden><i data-icon="target"></i>Compare with a target</button>
       </aside>
       <section id="desk" aria-label="Editor">
         <canvas id="surface" aria-hidden="true"></canvas>
@@ -257,6 +256,7 @@
     <dialog id="libraryWindow" aria-labelledby="libraryTitle">
       <div class="line">
         <h2 id="libraryTitle">Library</h2>
+        <button id="newFactory" data-action="target"><i data-icon="target"></i>New factory</button>
         <button data-action="close" title="Close library"><i data-icon="close"></i></button>
       </div>
       <div class="library-body">
@@ -304,7 +304,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?r=13').catch((error) => {
+      import('/factorioio/studio.mjs?r=14').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

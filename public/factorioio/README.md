@@ -2,11 +2,11 @@
 
 [Open the editor](https://www.robertjw.dev/beltprint)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a saved design. The logo returns to the start screen, which lists recent drafts. The blueprint name opens file and view options.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a saved design. The logo takes you home. The blueprint name opens file and view options.
 
 ## Your library
 
-The first time you open Beltprint in a new browser, **Continue** shows **Green circuits** and a **Starter book** with green and red circuit lines. Both are yours to change or delete. Browsers with existing drafts keep their own library.
+Until you save a design, Beltprint opens **New factory**. Choose **Library** to try **Green circuits** or the **Starter book**. Once you create, import or edit a design, your library becomes your homepage. Refreshing an open draft keeps you on the same page.
 
 Open **Library** from the start screen or the blueprint menu. Search by name or sort by **Name** or **Edited**. Select a row to preview the layout, open it or copy its Factorio string. The row buttons let you rename it, change its icon, duplicate it, export a file or delete it. Use **+** to start a blueprint or book, choose a production target or import a string.
 
@@ -16,7 +16,9 @@ Up and Down select a row. Enter opens it, F2 renames it, and Delete or Backspace
 
 ## Planning and editing
 
-The **Production** panel shows the direct ingredients for your target and the capacity of placed machines. To set a target, choose the item, an amount, and per minute or per second. A page with no target keeps that form behind **Compare with a target**. Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
+Choose **Set target** from the blueprint menu to pick an item and a rate for the current page. **Production** automatically compares the estimated output with any saved target. Use the pencil to edit or remove it. When the calculator models that output, the estimate uses your supply settings. For other recipes it shows machine capacity at full supply.
+
+Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
 
 On designs with adjustable inputs, lower any input to see the new rate, the bottleneck and how much more it needs. The limiting input is also marked on the grid where its belt enters. **Full supply** restores the defaults. Close the panel for more room. The result stays in the header, or in the bar at the bottom of a phone screen.
 

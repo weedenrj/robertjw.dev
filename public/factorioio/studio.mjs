@@ -1,6 +1,5 @@
 import {
   empty,
-  shouldResume,
   decode,
   encode,
   pages,
@@ -25,7 +24,7 @@ import { itemIcon as img, esc } from './art.mjs'
 import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
 import * as store from './storage.mjs'
-import { showLibrary, ago } from './library.mjs'
+import { showLibrary } from './library.mjs'
 
 const startTitle = document.title
 const $ = (s) => document.querySelector(s),
@@ -113,7 +112,7 @@ function save() {
   clearTimeout(saver)
   if (!root) return false
   try {
-    store.write(docId, { root, page, preferences }, true)
+    store.write(docId, { root, page, preferences })
     markSaved()
     return true
   } catch {
@@ -300,7 +299,18 @@ function zoom(scale, x = view.w / 2, y = view.h / 2) {
   view.y += focus.y - after.y
   paint()
 }
-function startScreen() {
+function showHome() {
+  let hasWork = false
+  try {
+    hasWork = store.hasWork()
+  } catch {
+    // New factory also works with browser storage disabled.
+  }
+  if (hasWork) startLibrary()
+  else $('#startActions').hidden = false
+}
+
+function startScreen(newFactory = false) {
   if (unsaved && !save()) return
   root = bp = docId = undefined
   histories = new Map()
@@ -308,13 +318,12 @@ function startScreen() {
   $('#start').hidden = false
   $('#notice').hidden = true
   document.title = startTitle
-  try {
-    store.set('last', null)
-  } catch {}
+  history.replaceState(null, '', location.pathname)
   $('#startGoal').fill()
   $('#startProblem').hidden = true
-  recent()
-  $('#startGoal .pick').focus({ preventScroll: true })
+  $('#startActions').hidden = !newFactory
+  if (!newFactory && !libraryWindow.open) showHome()
+  if (!$('#startActions').hidden) $('#startGoal .pick').focus({ preventScroll: true })
 }
 
 function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
@@ -341,12 +350,10 @@ function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
   for (const id of ['#menu', '#copyMenu']) if ($(id).matches(':popover-open')) $(id).hidePopover()
   setupBook(pages(doc))
   switchPage(i, false)
-  if (saved) {
-    markSaved()
-    try {
-      store.set('last', id)
-    } catch {}
-  } else if (id !== null) save()
+  // Reload the current tab in place without making new visits open its last draft.
+  history.replaceState({ draft: docId }, '', location.pathname)
+  if (saved) markSaved()
+  else if (id !== null) save()
   return true
 }
 function switchPage(i, persist = true) {
@@ -359,6 +366,7 @@ function switchPage(i, persist = true) {
   gesture = null
   mode('select')
   const goal = preferences.goals?.[page] || ''
+  $('#calculator').scrollTop = 0
   showTarget()
   $('#problem').hidden = true
   if (!persist) panel(panelStarts(goal), false)
@@ -455,11 +463,7 @@ function blank() {
   if (build) $('#blankBuild').onclick = build
   if (goal) $('#blankPlace').onclick = goal.start
   else {
-    $('#blankGoal').onclick = () => {
-      panel(true)
-      showTarget(true)
-      $('#editGoal .pick').focus()
-    }
+    $('#blankGoal').onclick = editTarget
     $('#blankImport').onclick = () => importDialog()
   }
 }
@@ -467,6 +471,7 @@ function setGoal(value) {
   const goals = (preferences.goals ??= {})
   if (value) goals[page] = value
   else delete goals[page]
+  $('#calculator').scrollTop = 0
   showTarget()
   $('#problem').hidden = true
   if (brush?.recipe) mode('select')
@@ -589,19 +594,28 @@ targetForm($('#editGoal'), 'Set', (goal) => {
   setGoal(goalText(goal))
   canvas.focus()
 })
-// A page without a target keeps the form out of the way until it is asked for.
+// A saved target is compared automatically. Only open the form to change it.
 function showTarget(open = false) {
-  const text = preferences.goals?.[page] || ''
-  $('#goalBox').hidden = !text && !open
-  $('#addGoal').hidden = !!text || open
-  $('#clearGoal').textContent = text ? 'Remove' : 'Cancel'
-  $('#editGoal').fill(parseGoal(text))
-  $('#editGoal .primary').textContent = text ? 'Update' : 'Set target'
+  const goal = parseGoal(preferences.goals?.[page] || '')
+  $('#targetMenu span').textContent = goal ? 'Edit target' : 'Set target'
+  $('#goalBox').hidden = !open
+  if (!open) return
+  $('#clearGoal').hidden = !goal
+  const current = goalItems.includes(summary?.item) ? { ...firstTarget, item: summary.item } : null
+  $('#editGoal').fill(goal || current)
+  $('#editGoal .primary').textContent = goal ? 'Update' : 'Set target'
 }
-$('#addGoal').onclick = () => {
+function editTarget() {
+  panel(true)
   showTarget(true)
-  $('#editGoal .pick').focus()
+  $('#editGoal input').select()
 }
+$('#targetMenu').onclick = editTarget
+$('#calculator').onclick = (event) => {
+  if (event.target.closest('#changeTarget')) editTarget()
+}
+$('#cancelGoal').onclick = () => showTarget()
+$('#clearGoal').onclick = () => setGoal('')
 function rates() {
   showRates({
     root,
@@ -637,8 +651,6 @@ function rates() {
 // Keep the result and its limit visible while the panel is closed.
 function report(next) {
   summary = next
-  $('#addGoal').lastChild.textContent =
-    bp.entities?.length || bp.tiles?.length ? 'Compare with a target' : 'Plan a line from a target'
   for (const el of all('[data-rates]')) {
     el.classList.toggle('empty', !next)
     el.dataset.tone = next?.tone || ''
@@ -646,12 +658,8 @@ function report(next) {
   for (const el of all('[data-summary]')) {
     el.innerHTML = next
       ? img(next.item, 22) + '<b>' + esc(next.value) + '</b><span>' + esc(next.text) + '</span>'
-      : '<span>Set a production target</span>'
+      : '<span>No rate estimate</span>'
   }
-}
-$('#clearGoal').onclick = () => {
-  if (preferences.goals?.[page]) setGoal('')
-  else showTarget()
 }
 // The panel docks beside the grid on wide screens and rises from the bottom on small ones.
 const compact = matchMedia('(max-width: 760px)')
@@ -871,14 +879,16 @@ async function importLocalDesigns() {
 }
 function startLibrary(message) {
   flush()
+  if (!root) $('#startActions').hidden = true
   showLibrary({
+    home: !root && $('.launch'),
     message,
     currentId: docId,
     unsaved,
     open: load,
     import: importDialog,
     export: exportDialog,
-    target: startScreen,
+    target: () => startScreen(true),
     copy: copyNow,
     chooseItem,
     // Stage edits separately so a quota error leaves both the canvas and the saved draft intact.
@@ -886,7 +896,7 @@ function startLibrary(message) {
       return id === docId ? structuredClone({ root, page, preferences }) : store.read(id)
     },
     write(id, doc, { order, rename }) {
-      const entry = store.write(id, doc, id === docId)
+      const entry = store.write(id, doc)
       if (id !== docId) return entry
       if (rename != null) checkpoint(rename)
       if (order) {
@@ -922,37 +932,11 @@ function startLibrary(message) {
       return removed
     },
     closed() {
-      if (!root) recent()
+      // Deleting the current draft leaves the picker open for Undo.
+      if (!root && $('#startActions').hidden) showHome()
       if (unsaved) save()
     },
   })
-}
-const draftNote = (d) => (d.pages > 1 ? d.pages + ' pages · ' : '') + ago(d.time)
-function recent() {
-  const box = $('#recent')
-  let docs = []
-  try {
-    docs = store.list().slice(0, 3)
-  } catch {
-    /* storage unavailable */
-  }
-  box.hidden = !docs.length
-  box.innerHTML =
-    '<div class="line"><h2>Continue</h2></div><div class="list">' +
-    docs
-      .map((d, i) =>
-        row(d.icon || (d.book ? 'blueprint-book' : 'blueprint'), d.name, draftNote(d), 'data-recent="' + i + '"'),
-      )
-      .join('') +
-    '</div>'
-  for (const b of box.querySelectorAll('[data-recent]'))
-    b.onclick = () => {
-      try {
-        load(docs[b.dataset.recent].id)
-      } catch {
-        toast('Draft unavailable. Reopen the library.')
-      }
-    }
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -1032,7 +1016,7 @@ async function readText(f) {
   return f.text()
 }
 function importDialog(input = '') {
-  if (libraryWindow.open) libraryWindow.close()
+  if (libraryWindow.matches(':modal')) libraryWindow.close()
   modal(
     'Import blueprint',
     '<textarea id="string" aria-label="Blueprint input" spellcheck="false" placeholder="Paste a blueprint, book or JSON"></textarea><div id="error" class="error"></div><div class="actions"><input id="upload" type="file" accept=".txt,.json,.bp" hidden><button id="browse" class="outline">Choose file</button><button id="read" class="primary">Import</button></div>',
@@ -1058,6 +1042,7 @@ function importDialog(input = '') {
       const data = await decode($('#string').value)
       if (!dialog.open || button !== $('#read')) return
       if (!openDoc(data)) return
+      libraryWindow.close()
       dialog.close()
       if (!unsaved) toast('Imported')
     } catch (e) {
@@ -1070,7 +1055,7 @@ function importDialog(input = '') {
 $('#import').onclick = $('#startImport').onclick = () => importDialog()
 $('#startLibrary').onclick = () => startLibrary()
 $('#startNew').onclick = () => openDoc(empty('Untitled blueprint'), null)
-$('#home').onclick = startScreen
+$('#home').onclick = () => startScreen()
 window.addEventListener('paste', (e) => {
   if (dialog.open || e.target.matches('input,textarea,select')) return
   const str = e.clipboardData.getData('text').trim()
@@ -1078,7 +1063,7 @@ window.addEventListener('paste', (e) => {
 })
 window.addEventListener('dragover', (e) => {
   e.preventDefault()
-  if (!dialog.open && !libraryWindow.open) $('#drop').hidden = false
+  if (!dialog.open && !libraryWindow.matches(':modal')) $('#drop').hidden = false
 })
 window.addEventListener('dragleave', (e) => {
   if (!e.relatedTarget) $('#drop').hidden = true
@@ -1875,28 +1860,23 @@ function resume() {
     // A full profile can still have readable drafts.
   }
   try {
-    const last = store.get('last')
-    if (last && !importing && !params.has('plan') && !params.has('goal')) {
+    const last = history.state?.draft
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+    if (last && reload && !importing && !params.has('plan') && !params.has('goal')) {
       const saved = store.read(last)
-      if (
-        shouldResume(last, saved?.root) ||
-        (saved?.root && saved.preferences?.goals?.[saved.page])
-      )
-        openDoc(saved.root, last, saved.page, saved.preferences, true)
+      openDoc(saved.root, last, saved.page, saved.preferences, true)
     }
   } catch {
     // The start screen still works when browser storage is blocked.
   }
+  if (!root && history.state?.draft) history.replaceState(null, '')
 }
 async function openLinkedPlan() {
   if (importing) return importLocalDesigns()
   const key = params.get('plan')
   if (!key) {
     const goal = parseGoal(params.get('goal') || '')
-    if (goal) {
-      startGoal(goal)
-      history.replaceState(null, '', location.pathname)
-    }
+    if (goal) startGoal(goal)
     return
   }
   const initial = root
@@ -1931,7 +1911,6 @@ async function openLinkedPlan() {
       }
     }
     openDesign(key, plan, match, Number.isInteger(start) ? start : 0, settings)
-    history.replaceState(null, '', location.pathname)
   } catch (e) {
     toast(e.message)
   } finally {
@@ -1942,7 +1921,6 @@ async function openLinkedPlan() {
 queueMicrotask(() => {
   resume()
   openLinkedPlan().finally(() => {
-    if (!root) recent()
-    $('#startActions').hidden = false
+    if (!root && !libraryWindow.open) showHome()
   })
 })

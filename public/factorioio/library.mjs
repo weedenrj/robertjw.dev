@@ -16,7 +16,7 @@ const menu = $('#newMenu')
 const nestedHint = "Nested books can't be rearranged here yet"
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-export function ago(time, short = false) {
+function ago(time, short = false) {
   const minutes = Math.round((Date.now() - time) / 60000)
   if (!Number.isFinite(minutes)) return ''
   if (minutes < 1) return 'just now'
@@ -210,7 +210,7 @@ export function showLibrary(editor) {
       button.parentNode.setAttribute('aria-sort', active ? (sort.startsWith('-') ? 'descending' : 'ascending') : 'none')
       button.disabled = !!editing
     }
-    search.disabled = $('#libraryNew').disabled = !!editing
+    search.disabled = $('#libraryNew').disabled = $('#newFactory').disabled = !!editing
     miniMaps.disconnect()
     elements.clear()
     const fragment = document.createDocumentFragment()
@@ -408,9 +408,7 @@ export function showLibrary(editor) {
     if (editing && !['save', 'cancel', 'icon', 'close'].includes(action)) return
     switch (action) {
       case 'close': return dialog.close()
-      case 'import':
-        dialog.close()
-        return editor.import()
+      case 'import': return editor.import()
       case 'target':
         dialog.close()
         return editor.target()
@@ -597,7 +595,13 @@ export function showLibrary(editor) {
   const active = entries.find((row) => row.id === editor.currentId)
   if (active && editor.unsaved) Object.assign(active, store.describe(current(active)), { unsaved: true })
   selected = active || entries[0]
-  dialog.showModal()
+  if (editor.home) {
+    editor.home.append(dialog)
+    dialog.show()
+  } else {
+    document.body.append(dialog)
+    dialog.showModal()
+  }
   compact = layout.clientWidth < 641
   render()
   resize.observe(layout)

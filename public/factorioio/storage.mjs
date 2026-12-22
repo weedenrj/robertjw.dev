@@ -4,6 +4,8 @@ import { buildLine, parseGoal } from './goals.mjs'
 import { productionSummary } from './rates.mjs'
 
 const prefix = 'rjw.factorio.v1.'
+// Older library rows counted machine capacity even when a target's supply was limited.
+const rateVersion = 2
 export const newId = () => crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
 export const get = (key) => localStorage.getItem(prefix + key)
 export function set(key, value) {
@@ -37,6 +39,23 @@ function defaults() {
   ]
 }
 
+// Profiles created before the library became home also have unmarked starter copies.
+export function hasWork() {
+  const ids = Object.keys(index())
+  if (!ids.length) return false
+  if (ids.length > 2) return true
+  const key = ({ root, preferences }) => JSON.stringify([root, preferences.goals || {}])
+  const starters = new Set(defaults().map(key))
+  return ids.some((id) => {
+    try {
+      const doc = read(id)
+      return !starters.delete(key(doc)) || Object.values(doc.preferences).some((p) => p?.values?.length)
+    } catch {
+      return true // Keep damaged entries accessible for recovery.
+    }
+  })
+}
+
 export function describe({ root, preferences }, page) {
   const sheets = pages(root)
   const book = page == null && !!root.blueprint_book
@@ -52,6 +71,7 @@ export function describe({ root, preferences }, page) {
   }
   const summary = book ? null : productionSummary(root, page ?? 0, preferences)
   return {
+    rateVersion,
     name: subject.label || (page != null ? 'Page ' + (page + 1) : book ? 'Untitled book' : 'Untitled blueprint'),
     icon: subject.icons?.[0]?.signal?.name || (book ? 'blueprint-book' : summary.icon || 'blueprint'),
     book,
@@ -84,7 +104,7 @@ export function list(backfill = false) {
   const rows = []
   for (const [id, entry] of Object.entries(entries)) {
     if (!entry || typeof entry !== 'object') continue
-    if (backfill && !entry.machines) {
+    if (backfill && (!entry.machines || (!entry.book && entry.rateVersion !== rateVersion))) {
       try {
         Object.assign(entry, describe(read(id)))
         changed = true
@@ -107,13 +127,11 @@ export function list(backfill = false) {
   return rows.sort((a, b) => b.time - a.time)
 }
 
-export function write(id, doc, current = false) {
+export function write(id, doc) {
   const entries = index()
   const entry = { ...describe(doc), time: Date.now() }
   entries[id] = entry
-  const changes = [[id, JSON.stringify(doc)], ['index', JSON.stringify(entries)]]
-  if (current) changes.push(['last', id])
-  commit(changes)
+  commit([[id, JSON.stringify(doc)], ['index', JSON.stringify(entries)]])
   return { ...entry, id }
 }
 
@@ -124,9 +142,7 @@ export function remove(id, unsaved = null) {
     ? { id, entry: { ...describe(unsaved), time: Date.now() }, data: JSON.stringify(unsaved) }
     : { id, entry: entries[id], data: get(id) }
   delete entries[id]
-  const changes = [[id, null], ['index', JSON.stringify(entries)]]
-  if (get('last') === id) changes.push(['last', null])
-  commit(changes)
+  commit([[id, null], ['index', JSON.stringify(entries)]])
   return saved
 }
 

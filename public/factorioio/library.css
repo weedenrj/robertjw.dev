@@ -14,6 +14,46 @@
   flex-direction: column;
   gap: 10px;
 }
+/* The same library is the home page and the editor's file picker. */
+#start:has(#libraryWindow[open]) {
+  padding: 12px;
+}
+.launch:has(#libraryWindow[open]) {
+  width: min(900px, 100%);
+  padding-bottom: 0;
+}
+.launch #libraryWindow {
+  position: relative;
+  margin: 20px auto 0;
+  width: 100%;
+  height: clamp(320px, 100dvh - 136px, 640px);
+}
+.launch #libraryWindow [data-action="close"],
+#libraryWindow:modal #newFactory {
+  display: none;
+}
+#newFactory {
+  width: auto;
+  padding: 0 10px;
+  color: var(--hot);
+  font-size: 14px;
+}
+@media (max-height: 460px) {
+  .launch:has(#libraryWindow[open]) h1 {
+    font-size: 26px;
+  }
+  .launch:has(#libraryWindow[open]) h1 img {
+    width: 28px;
+    height: 28px;
+  }
+  .launch:has(#libraryWindow[open]) .tagline {
+    display: none;
+  }
+  .launch #libraryWindow {
+    margin-top: 10px;
+    height: max(240px, 100dvh - 68px);
+  }
+}
 .library-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(32%, 248px);

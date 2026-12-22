@@ -369,15 +369,21 @@ const friendly = new Map(
 )
 export const itemTitle = (id) => friendly.get(id) || label(id)
 
+const sciencePacks = new Set(['automation-science-pack', 'logistic-science-pack', blue, 'military-science-pack'])
+function measuresTarget(model, target, bp) {
+  if (!model || model.key === 'research') return false
+  if (model.key === 'four') return sciencePacks.has(target.item)
+  if (model.icon === drill) return target.machine === drill
+  // A standalone line takes cable or engines directly, without the upstream machines.
+  if (['green', 'science'].includes(model.key) && bp.entities.every((e) => !e.recipe || e.recipe === target.item))
+    return false
+  return model.icon === target.item
+}
+
 // The library and the live panel share the same goals, saved supply and units.
 // Keep this read-only so previewing a page never creates or changes preferences.
 export function pageProduction(root, bp, page, preferences = {}) {
   const target = planGoal(parseGoal(preferences.goals?.[page] || ''), bp)
-  if (target) {
-    const out = formatRate(target.capacity) + '/' + target.unit
-    return { target, summary: { out, icon: target.item, item: itemTitle(target.item) } }
-  }
-
   const entries = root.blueprint_book?.blueprints
   const four = entries?.length === 3 && entries.some((p) => p.blueprint?.label === 'Site | Twin science')
   const twins = entries?.some((p) => p.blueprint?.label === 'PAIR | green to red')
@@ -385,19 +391,28 @@ export function pageProduction(root, bp, page, preferences = {}) {
   const key = four ? 'four' : twins ? 'pair' : brick ? 'brick' : 'page' + page
   const prefs = preferences[key]
   const model = production(root, bp, prefs)
+  if (target && !measuresTarget(model, target, bp)) {
+    const out = formatRate(target.capacity) + '/' + target.unit
+    return { target, summary: { out, icon: target.item, item: itemTitle(target.item) } }
+  }
   if (!model) return { summary: { out: '', icon: '', item: '' } }
 
-  const each = model.key === 'research' || four ? ' each' : ''
+  const each = model.key === 'research' || (four && !target) ? ' each' : ''
+  const specific = target && (model.key === 'four' || model.icon === drill)
+  const icon = specific ? target.item : model.icon
+  const item = specific ? itemTitle(icon) : model.item
+  const unit = target?.unit || 'min'
   const calculate = (values) => {
     const result = evaluate(model, values)
-    const out = formatRate(result.rate * 60) + '/min' + each
-    return { ...result, values, summary: { out, icon: model.icon, item: model.item } }
+    const value = result.rate * (unit === 's' ? 1 : 60)
+    const out = formatRate(value) + '/' + unit + each
+    return { ...result, value, values, summary: { out, icon, item } }
   }
   const values = model.fields.map(([, initial], i) => {
     const value = prefs?.values?.[i]
     return Number.isFinite(value) ? value : initial
   })
-  return { key, model, each, calculate, ...calculate(values) }
+  return { key, model, target, each, calculate, ...calculate(values) }
 }
 
 export function productionSummary(root, page = 0, preferences = {}) {
