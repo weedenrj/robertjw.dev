@@ -17,7 +17,7 @@ import {
   ports,
   spatialIndex,
 } from './core.mjs'
-import { parseGoal, goalText, buildLine, linePorts } from './goals.mjs'
+import { parseGoal, goalText, goalItems, buildLine, linePorts } from './goals.mjs'
 import { showRates } from './calculator.mjs'
 import { isMine } from './rates.mjs'
 import { renderer } from './render.mjs'
@@ -44,7 +44,15 @@ const btn = (icon, id, title) =>
   glyph(icon) +
   '</button>'
 for (const el of all('[data-icon]')) el.innerHTML = glyph(el.dataset.icon)
-for (const el of all('button[title]')) el.setAttribute('aria-label', el.title)
+// Show the shortcuts this computer uses.
+const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform)
+const keys = (text) => (mac ? text.replace(/Ctrl[ +]/g, '⌘').replace('Alt', '⌥') : text)
+for (const el of all('kbd')) el.textContent = keys(el.textContent)
+for (const el of all('button[title]')) {
+  el.title = keys(el.title)
+  if (!el.textContent.trim() || el.dataset.rates !== undefined)
+    el.setAttribute('aria-label', el.title.replace(/ \([^)]*\)$/, ''))
+}
 const canvas = $('#canvas'),
   dialog = $('#dialog'),
   inspector = $('#inspector')
@@ -63,10 +71,14 @@ let preview = [],
   marquee = null,
   mouse = null,
   annotations = null,
-  showList = false
-const selection = new Set(),
-  back = [],
-  forward = []
+  showList = false,
+  spotlight = null,
+  summary = null
+const selection = new Set()
+// Each page keeps its own undo steps while the document is open.
+let back = [],
+  forward = [],
+  histories = new Map()
 const storage = 'rjw.factorio.v1.'
 let grid,
   preferences = {},
@@ -79,9 +91,11 @@ const getScene = () => ({
   hover,
   filter,
   drag: gesture?.done ? gesture.move : null,
+  erase: tool === 'erase',
   marquee,
   annotations,
   patch: bp && isMine(bp) && preferences.patch !== false,
+  spotlight,
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
 let timer,
@@ -91,7 +105,7 @@ function toast(text) {
   clearTimeout(timer)
   $('#notice').textContent = text
   $('#notice').hidden = false
-  timer = setTimeout(() => ($('#notice').hidden = true), 2350)
+  timer = setTimeout(() => ($('#notice').hidden = true), 3200)
 }
 const nameOf = () => root.blueprint_book?.label || bp.label || 'Untitled blueprint'
 let unsaved = false
@@ -101,14 +115,19 @@ function save() {
   try {
     const data = JSON.stringify({ root, page, preferences })
     const entries = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-    entries[docId] = { name: nameOf(), time: Date.now(), book: !!root.blueprint_book }
+    entries[docId] = {
+      name: nameOf(),
+      time: Date.now(),
+      book: !!root.blueprint_book,
+      pages: pages(root).length,
+    }
     localStorage.setItem(storage + docId, data)
     localStorage.setItem(storage + 'index', JSON.stringify(entries))
     localStorage.setItem(storage + 'last', docId)
     index = entries
     unsaved = false
     $('#saved').dataset.state = 'saved'
-    $('#saved').textContent = 'Saved locally'
+    $('#saved').textContent = 'Saved'
     return true
   } catch {
     unsaved = true
@@ -138,54 +157,86 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = true
   }
 })
-// Show the exterior and individual floors together for saved factory books.
+// Every page of a book gets a tab. Saved factories use short names for their floors.
 function setupBook(list) {
   const book = !!root.blueprint_book
-  const views = $('#factoryViews')
-  const tabs = factoryViews(list)
-  views.hidden = !tabs
-  $('#book').hidden = !book || !!tabs
-  $('#copyPage').hidden = !book
+  const views = factoryViews(list)
+  const many = list.length > 3
+  $('#pageStrip').hidden = !book
+  $('header').classList.toggle('book', book)
+  $('#pageStrip').classList.toggle('many', many)
+  $('#book').hidden = $('#prevPage').hidden = $('#nextPage').hidden = !many
+  $('#copyAll').hidden = $('#copyPage').hidden = !book
+  $('#editPage').hidden = !book
+  $('#renameLabel').textContent = book ? 'Rename book' : 'Rename'
   const copy = $('#quickCopy')
-  copy.title = book ? 'Copy entire book' : 'Copy current blueprint'
+  const count = list.length + (list.length === 1 ? ' page' : ' pages')
+  copy.title = book ? 'Copy the whole book, ' + count : 'Copy blueprint'
   copy.setAttribute('aria-label', copy.title)
-  $('#copyLabel').textContent = book ? 'Copy book' : 'Copy'
-  views.replaceChildren()
-  if (!tabs) return
-  tabs.forEach((label, i) => {
+  $('#copyLabel').innerHTML = book ? 'Copy book<small>' + count + '</small>' : 'Copy'
+  $('#copyAllNote').textContent = count + ' in one string'
+  const tabs = $('#pageTabs')
+  tabs.replaceChildren()
+  if (!book) return
+  list.forEach((p, i) => {
     const button = document.createElement('button')
-    button.title = list[i].label
+    const name = views?.[i] || p.label || 'Page ' + (i + 1)
+    button.title = p.label || name
     const icons =
-      i === 2 ? ['factory-2'] : (list[i].icons || []).slice(0, 2).map((icon) => icon?.signal?.name)
-    button.innerHTML = icons.map((name) => img(name, 19)).join('')
-    button.append(label)
+      views && i === 2 ? ['factory-2'] : pageIcons(p).slice(0, 2)
+    button.innerHTML = icons.map((id) => img(id, 20)).join('')
+    const text = document.createElement('span')
+    text.className = 'truncate'
+    text.textContent = name
+    button.append(text)
     button.onclick = () => {
       if (i !== page) switchPage(i)
     }
-    views.append(button)
+    button.ondblclick = () => naming(true)
+    tabs.append(button)
   })
+}
+const pageIcons = (p) =>
+  (Array.isArray(p.icons) ? p.icons : []).map((icon) => icon?.signal?.name).filter(Boolean)
+function stepPage(by) {
+  const next = page + by
+  if (root.blueprint_book && next >= 0 && next < pages(root).length) switchPage(next)
+}
+$('#prevPage').onclick = () => stepPage(-1)
+$('#nextPage').onclick = () => stepPage(1)
+function showPages(on) {
+  $('#pages').hidden = !on
+  $('#book').setAttribute('aria-expanded', String(on))
 }
 function updateCopy() {
   const empty = !(bp?.entities?.length || bp?.tiles?.length)
+  const nothing = loadingPlan || (empty && !root?.blueprint_book)
   $('#copyPage').disabled = loadingPlan || empty
-  $('#quickCopy').disabled = loadingPlan || (empty && !root?.blueprint_book)
+  $('#quickCopy').disabled = $('#copyMore').disabled = $('#copyAll').disabled = nothing
 }
 function update() {
   grid = spatialIndex(bp.entities)
   invalidate()
   $('#title').textContent = nameOf()
-  $('#editGoal input').placeholder = bp.entities?.length ? 'Set a goal…' : '50 red chips/min'
   $('#undo').disabled = !back.length
   $('#redo').disabled = !forward.length
-  for (const [i, tab] of [...$('#factoryViews').children].entries())
-    tab.setAttribute('aria-pressed', String(i === page))
-  $('#page').textContent =
-    page + 1 + ' / ' + pages(root).length + '  ·  ' + (bp.label || 'Untitled')
+  $('.history').hidden = !back.length && !forward.length
+  const list = pages(root)
+  for (const [i, tab] of [...$('#pageTabs').children].entries()) {
+    if (i === page) tab.setAttribute('aria-current', 'page')
+    else tab.removeAttribute('aria-current')
+  }
+  $('#page').textContent = page + 1 + ' / ' + list.length
+  $('#pageName').textContent = bp.label || 'Page ' + (page + 1)
+  $('#prevPage').disabled = !page
+  $('#nextPage').disabled = page === list.length - 1
+  $('#copyPageNote').textContent = bp.label || 'Page ' + (page + 1)
   $('#export').disabled = !(bp.entities?.length || bp.tiles?.length || root.blueprint_book)
   updateCopy()
   document.title = nameOf() + ' · Beltprint'
-  if (!$('#sidebar').hidden) rates()
   annotations = [...ports(bp), ...linePorts(bp)]
+  rates()
+  blank()
   inspect()
   paint()
 }
@@ -203,27 +254,40 @@ function changed() {
 function restore(from, to) {
   if (!from.length || gesture) return
   to.push(JSON.stringify(bp))
-  const snapshot = JSON.parse(from.pop())
+  const snapshot = JSON.parse(from.pop()),
+    name = bp.label
   for (const k of Object.keys(bp)) delete bp[k]
   Object.defineProperties(bp, Object.getOwnPropertyDescriptors(snapshot))
   mode('select')
+  if (root.blueprint_book && snapshot.label !== name) setupBook(pages(root))
   changed()
 }
 $('#undo').onclick = () => restore(back, forward)
 $('#redo').onclick = () => restore(forward, back)
 let autoFit = true
+// On wide screens the title bar and production window float over the grid. Fit beside them.
+function clearance() {
+  const desk = canvas.getBoundingClientRect()
+  const pad = { left: 16, right: 16, top: 14, bottom: 74 }
+  const over = (el) => {
+    const r = el.getBoundingClientRect()
+    return !el.hidden && r.height && r.top < desk.bottom && r.bottom > desk.top ? r : null
+  }
+  const head = over($('header'))
+  if (head) pad.top = head.bottom - desk.top + 12
+  const side = over($('#sidebar'))
+  if (side) pad.left = side.right - desk.left + 12
+  return pad
+}
 function fit() {
   autoFit = true
   const b = bounds(bp)
-  view.x = b.x + b.w / 2
-  view.y = b.y + b.h / 2
-  view.scale = b.w
-    ? Math.max(
-        0.005,
-        Math.min(68, (view.w - 32) / (b.w + 4.5), Math.max(50, view.h - 110) / (b.h + 2.1)),
-      )
-    : 35
-  if (b.w) view.y += Math.min(28, view.h * 0.07) / view.scale
+  const pad = clearance()
+  const w = Math.max(80, view.w - pad.left - pad.right),
+    h = Math.max(50, view.h - pad.top - pad.bottom)
+  view.scale = b.w ? Math.max(0.005, Math.min(68, w / (b.w + 4.5), h / (b.h + 2.1))) : 35
+  view.x = b.x + b.w / 2 - (pad.left - pad.right) / 2 / view.scale
+  view.y = b.y + b.h / 2 - (pad.top - pad.bottom) / 2 / view.scale
   paint()
 }
 function resize() {
@@ -250,6 +314,7 @@ function zoom(scale, x = view.w / 2, y = view.h / 2) {
 function startScreen() {
   if (unsaved && !save()) return
   root = bp = docId = undefined
+  histories = new Map()
   $('header').hidden = $('main').hidden = true
   $('#start').hidden = false
   $('#notice').hidden = true
@@ -257,9 +322,10 @@ function startScreen() {
   try {
     localStorage.removeItem(storage + 'last')
   } catch {}
-  $('#startGoal').reset()
+  $('#startGoal').fill()
   $('#startProblem').hidden = true
-  $('#startGoal input').focus({ preventScroll: true })
+  recent()
+  $('#startGoal .pick').focus({ preventScroll: true })
 }
 
 function newId() {
@@ -282,11 +348,12 @@ function openDoc(doc, id = newId(), i = 0, settings = {}) {
   docId = id ?? newId()
   preferences = settings
   root = doc
+  histories = new Map()
   $('#start').hidden = true
   $('header').hidden = $('main').hidden = false
   if (dialog.open && $('#startFiles')) dialog.close()
   showPalette(false)
-  $('#sidebar').hidden = true
+  for (const id of ['#menu', '#copyMenu']) if ($(id).matches(':popover-open')) $(id).hidePopover()
   setupBook(pages(doc))
   switchPage(i, false)
   if (id !== null) save()
@@ -296,16 +363,21 @@ function switchPage(i, persist = true) {
   const list = pages(root)
   page = list[i] ? i : 0
   bp = list[page]
-  back.length = forward.length = 0
-  $('#pages').hidden = true
+  if (!histories.has(page)) histories.set(page, { back: [], forward: [] })
+  ;({ back, forward } = histories.get(page))
+  showPages(false)
   gesture = null
   mode('select')
-  $('#editGoal input').value = preferences.goals?.[page] || ''
+  const goal = preferences.goals?.[page] || ''
+  showTarget()
   $('#problem').hidden = true
-  const expanded = !!preferences.goals?.[page] || (persist && !$('#sidebar').hidden)
-  $('#sidebar').hidden = !expanded
-  $('#rates').setAttribute('aria-expanded', String(expanded))
+  if (!persist) panel(panelStarts(goal), false)
   update()
+  const tab = $('#pageTabs').children[page]
+  if (tab) {
+    const strip = $('#pageTabs')
+    strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2
+  }
   resize()
   fit()
   if (persist) dirty()
@@ -316,28 +388,95 @@ function load(id) {
   openDoc(data.root, id, data.page, data.preferences || {})
 }
 function mode(next, source = null) {
-  tool = next
   brush = source
   selection.clear()
   preview = []
   marquee = hover = filter = null
   showList = false
+  setTool(next)
+  inspect()
+  paint()
+}
+function setTool(next) {
+  tool = next
   for (const b of all('[data-tool]')) b.classList.toggle('active', b.dataset.tool === tool)
   for (const b of all('[data-part]')) b.classList.toggle('active', b.dataset.part === brush?.name)
   canvas.style.cursor = tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : 'crosshair'
+  hint()
+  blank()
+}
+const compass = ['north', 'east', 'south', 'west']
+function heading({ name, direction = 0 }) {
+  if (/assembling|pole|substation|chest|lab|furnace|solar|accumulator|lamp|radar|roboport|panel|factory/.test(name))
+    return ''
+  const q = Math.floor(direction / 4) % 4
+  return isArm(name) ? 'drops ' + compass[(q + 2) % 4] : 'facing ' + compass[q]
+}
+function hint() {
+  const text = {
+    erase: 'Click or drag over parts to erase',
+    pick: 'Click a part to place more of it',
+    hand: 'Drag to pan',
+    area: 'Drag across parts to select them',
+  }[tool]
+  $('#hint').hidden = tool === 'select'
   $('#rotate').hidden = !brush
-  $('[data-tool=select]').hidden = tool === 'select'
-  inspect()
-  paint()
+  $('#flip').hidden = !brush?.name.endsWith('underground-belt')
+  if (brush)
+    $('#hintText').innerHTML =
+      img(brush.name, 24) +
+      '<span><b>' +
+      esc(label(brush.name)) +
+      '</b><small>' +
+      [
+        brush.recipe && esc(label(brush.recipe)),
+        heading(brush),
+        brush.type && (brush.type === 'input' ? 'entrance' : 'exit'),
+      ]
+        .filter(Boolean)
+        .join(' · ') +
+      '</small></span>'
+  else $('#hintText').textContent = text || ''
+}
+// Give an empty page a clear first step without covering the grid.
+function blank() {
+  const card = $('#blank')
+  const show = bp && !(bp.entities?.length || bp.tiles?.length) && tool === 'select' && !gesture
+  card.hidden = !show
+  if (!show) return
+  const goal = summary?.goal
+  const build = summary?.build
+  card.innerHTML = goal
+    ? '<h2>' +
+      esc(goal.text) +
+      '</h2><p>Needs ' +
+      esc(goal.missing) +
+      '</p><div>' +
+      (build ? '<button class="primary" id="blankBuild">Build line</button>' : '') +
+      '<button class="outline" id="blankPlace">Place ' +
+      esc(goal.machineLabel) +
+      '</button></div>'
+    : '<h2>Empty grid</h2><p>Pick a part from the quickbar, or start from a target.</p><div><button class="outline" id="blankGoal">Set a target</button><button class="outline" id="blankImport">Import</button></div>'
+  if (build) $('#blankBuild').onclick = build
+  if (goal) $('#blankPlace').onclick = goal.start
+  else {
+    $('#blankGoal').onclick = () => {
+      panel(true)
+      showTarget(true)
+      $('#editGoal .pick').focus()
+    }
+    $('#blankImport').onclick = () => importDialog()
+  }
 }
 function setGoal(value) {
   const goals = (preferences.goals ??= {})
   if (value) goals[page] = value
   else delete goals[page]
-  $('#editGoal input').value = value
+  showTarget()
   $('#problem').hidden = true
   if (brush?.recipe) mode('select')
   rates()
+  blank()
   dirty()
 }
 function startGoal(goal) {
@@ -345,31 +484,126 @@ function startGoal(goal) {
   const title = text.slice(text.indexOf(' ') + 1, text.lastIndexOf('/'))
   openDoc(empty(label(title)), undefined, 0, { goals: { 0: text } })
 }
-for (const [id, error] of [
-  ['startGoal', 'startProblem'],
-  ['editGoal', 'problem'],
-]) {
-  const form = $('#' + id),
-    field = form.elements.objective,
-    problem = $('#' + error)
-  field.oninput = () => {
-    problem.hidden = true
+// A target is an item and a rate. Choose both instead of typing a phrase.
+const firstTarget = { item: 'advanced-circuit', amount: 50, unit: 'min' }
+function targetForm(form, verb, apply) {
+  form.innerHTML =
+    '<button type="button" class="pick outline" title="Choose what to make"></button>' +
+    '<label class="amount"><input name="amount" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" required aria-label="How many"></label>' +
+    '<div class="rate-switch" role="group" aria-label="Rate"><button type="button" data-unit="min" title="Per minute">/min</button><button type="button" data-unit="s" title="Per second">/s</button></div>' +
+    '<button class="primary">' +
+    verb +
+    '</button>'
+  const goal = { ...firstTarget }
+  const pick = form.querySelector('.pick'),
+    amount = form.elements.amount
+  const show = () => {
+    pick.innerHTML =
+      img(goal.item, 30) +
+      '<span class="truncate">' +
+      esc(label(goal.item)) +
+      '</span>' +
+      glyph('down', 14)
+    pick.setAttribute('aria-label', 'Make ' + label(goal.item) + '. Change item')
+    for (const b of form.querySelectorAll('[data-unit]'))
+      b.setAttribute('aria-pressed', String(b.dataset.unit === goal.unit))
   }
+  form.fill = (next) => {
+    Object.assign(goal, next || firstTarget)
+    amount.value = goal.amount
+    show()
+  }
+  pick.onclick = () =>
+    chooseItem(pick, goal.item, (id) => {
+      goal.item = id
+      show()
+      amount.select()
+    })
+  for (const b of form.querySelectorAll('[data-unit]'))
+    b.onclick = () => {
+      goal.unit = b.dataset.unit
+      show()
+    }
   form.onsubmit = (e) => {
     e.preventDefault()
-    const value = field.value.trim()
-    if (!value && id === 'editGoal') return setGoal('')
-    const goal = parseGoal(value)
-    if (!goal) {
-      problem.textContent = 'Try a known item and rate, like 50 red chips/min or 2 gears/s.'
-      problem.hidden = false
-      field.focus()
-      return
-    }
-    if (id === 'startGoal') startGoal(goal)
-    else setGoal(goalText(goal))
-    canvas.focus()
+    const n = Number(amount.value)
+    if (!(n >= 0.001 && n <= 1e6)) return amount.focus()
+    apply({ ...goal, amount: n })
   }
+  form.fill()
+}
+function chooseItem(anchor, current, done) {
+  const box = $('#itemPicker'),
+    query = $('#itemQuery'),
+    tiles = $('#itemTiles')
+  const fill = () => {
+    const q = query.value.toLowerCase().trim()
+    tiles.innerHTML =
+      goalItems
+        .filter((id) =>
+          (label(id) + ' ' + goalText({ item: id, amount: 2, unit: 'min' })).toLowerCase().includes(q),
+        )
+        .map(
+          (id) =>
+            '<button type="button" class="tile' +
+            (id === current ? ' active' : '') +
+            '" data-goal="' +
+            id +
+            '" title="' +
+            label(id) +
+            '">' +
+            img(id, 32) +
+            '<span>' +
+            label(id) +
+            '</span></button>',
+        )
+        .join('') || '<p>No matching items.</p>'
+  }
+  query.value = ''
+  query.oninput = fill
+  query.onkeydown = (e) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    tiles.querySelector('[data-goal]')?.click()
+  }
+  tiles.onclick = (e) => {
+    const id = e.target.closest('[data-goal]')?.dataset.goal
+    if (id) done(id)
+  }
+  fill()
+  box.style.maxHeight = ''
+  box.showPopover()
+  // Open below the button when there is room, and never cover it.
+  const r = anchor.getBoundingClientRect(),
+    w = box.offsetWidth,
+    h = box.offsetHeight
+  const below = innerHeight - r.bottom - 12,
+    above = r.top - 12
+  const down = below >= Math.min(h, 280) || below >= above
+  const room = Math.max(160, down ? below : above)
+  box.style.maxHeight = room + 'px'
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'
+  box.style.top = (down ? r.bottom + 4 : Math.max(8, r.top - 4 - Math.min(h, room))) + 'px'
+  tiles.scrollTop = 0
+  if (matchMedia('(pointer:fine)').matches) query.focus()
+}
+targetForm($('#startGoal'), 'Plan line', startGoal)
+targetForm($('#editGoal'), 'Set', (goal) => {
+  setGoal(goalText(goal))
+  canvas.focus()
+})
+// A page without a target keeps the form out of the way until it is asked for.
+function showTarget(open = false) {
+  const text = preferences.goals?.[page] || ''
+  $('#goalBox').hidden = !text && !open
+  $('#addGoal').hidden = !!text || open
+  $('#clearGoal').textContent = text ? 'Remove' : 'Cancel'
+  $('#editGoal').fill(parseGoal(text))
+  $('#editGoal .primary').textContent = text ? 'Update' : 'Set target'
+}
+$('#addGoal').onclick = () => {
+  showTarget(true)
+  $('#editGoal .pick').focus()
 }
 function rates() {
   showRates({
@@ -379,7 +613,12 @@ function rates() {
     preferences,
     save: dirty,
     togglePatch: () => paint(),
-    clear: () => setGoal(''),
+    report,
+    spotlight: (item) => {
+      if (spotlight === item) return
+      spotlight = item
+      paint()
+    },
     place: (source) => {
       mode('place', source)
       canvas.focus()
@@ -391,34 +630,71 @@ function rates() {
       mode('select')
       Object.assign(bp, line)
       changed()
+      if (compact.matches) panel(false, false)
       resize()
       fit()
       canvas.focus()
     },
   })
 }
-function showRatesPanel(on) {
-  $('#sidebar').hidden = !on
-  $('#rates').setAttribute('aria-expanded', String(on))
-  if (on) {
-    $('#problem').hidden = true
-    $('#editGoal input').value = preferences.goals?.[page] || ''
-    rates()
+// Keep the result and its limit visible while the panel is closed.
+function report(next) {
+  summary = next
+  $('#addGoal').lastChild.textContent =
+    bp.entities?.length || bp.tiles?.length ? 'Compare with a target' : 'Plan a line from a target'
+  for (const el of all('[data-rates]')) {
+    el.classList.toggle('empty', !next)
+    el.dataset.tone = next?.tone || ''
   }
+  for (const el of all('[data-summary]')) {
+    el.innerHTML = next
+      ? img(next.item, 22) + '<b>' + esc(next.value) + '</b><span>' + esc(next.text) + '</span>'
+      : '<span>Set a production target</span>'
+  }
+}
+$('#clearGoal').onclick = () => {
+  if (preferences.goals?.[page]) setGoal('')
+  else showTarget()
+}
+// The panel docks beside the grid on wide screens and rises from the bottom on small ones.
+const compact = matchMedia('(max-width: 760px)')
+function panelStarts(goal) {
+  if (compact.matches) return !!goal && !(bp.entities?.length || bp.tiles?.length)
+  let closed
+  try {
+    closed = localStorage.getItem(storage + 'panel') === 'closed'
+  } catch {}
+  return !!goal || (!closed && !!(bp.entities?.length || bp.tiles?.length))
+}
+function panel(on, remember = true) {
+  $('#sidebar').hidden = !on
+  for (const b of all('[data-rates]')) b.setAttribute('aria-expanded', String(on))
+  if (!on) {
+    $('#problem').hidden = true
+    showTarget()
+  }
+  if (remember && !compact.matches)
+    try {
+      localStorage.setItem(storage + 'panel', on ? 'open' : 'closed')
+    } catch {}
   resize()
   if (autoFit && (bp.entities?.length || bp.tiles?.length)) fit()
 }
-$('#rates').onclick = () => showRatesPanel($('#sidebar').hidden)
-$('#closeRates').onclick = () => showRatesPanel(false)
-$('#menu').addEventListener('click', (e) => {
-  if (e.target.closest('button')) $('#menu').hidePopover()
-})
+for (const b of all('[data-rates]')) b.onclick = () => panel($('#sidebar').hidden)
+$('#closeRates').onclick = () => {
+  panel(false)
+  canvas.focus()
+}
+for (const menu of all('.menu'))
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('button')) menu.hidePopover()
+  })
 function showPalette(on) {
   $('#palette').hidden = !on
   $('#parts').setAttribute('aria-expanded', String(on))
   if (on) {
     if (!$('#categories').childElementCount) palette()
-    $('#pages').hidden = true
+    showPages(false)
     if (matchMedia('(pointer:fine)').matches) $('#query').focus()
   }
 }
@@ -430,16 +706,20 @@ $('#quickParts').innerHTML = [
   'medium-electric-pole',
 ]
   .map(
-    (name) =>
+    (name, i) =>
       '<button data-part="' +
       name +
       '" title="' +
       label(name) +
-      '" aria-label="' +
+      ' (' +
+      (i + 1) +
+      ')" aria-label="' +
       label(name) +
       '">' +
-      img(name, 28) +
-      '</button>',
+      img(name, 32) +
+      '<kbd>' +
+      (i + 1) +
+      '</kbd></button>',
   )
   .join('')
 $('.tools').onclick = (e) => {
@@ -498,7 +778,9 @@ function palette() {
             n +
             '">' +
             img(n, 36) +
-            '</button>',
+            '<span>' +
+            label(n) +
+            '</span></button>',
         )
         .join('') +
       '</div>'
@@ -571,6 +853,44 @@ async function example(sample) {
 function startLibrary() {
   modal('Library', '<div class="scroll" id="startFiles"></div>')
   shelf($('#startFiles'))
+}
+function ago(time) {
+  const minutes = Math.round((Date.now() - time) / 60000)
+  if (!Number.isFinite(minutes)) return ''
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return minutes + ' min ago'
+  if (minutes < 1440) return Math.round(minutes / 60) + ' h ago'
+  return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+const draftNote = (d) => (d.pages > 1 ? d.pages + ' pages · ' : '') + ago(d.time)
+function recent() {
+  const box = $('#recent')
+  let docs = []
+  try {
+    index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
+    docs = Object.entries(index)
+      .sort((a, b) => b[1].time - a[1].time)
+      .slice(0, 3)
+  } catch {
+    /* storage unavailable */
+  }
+  box.hidden = !docs.length
+  box.innerHTML =
+    '<div class="line"><h2>Continue</h2></div><div class="list">' +
+    docs
+      .map(([, d], i) =>
+        row(d.book ? 'blueprint-book' : 'blueprint', d.name, draftNote(d), 'data-recent="' + i + '"'),
+      )
+      .join('') +
+    '</div>'
+  for (const b of box.querySelectorAll('[data-recent]'))
+    b.onclick = () => {
+      try {
+        load(docs[b.dataset.recent][0])
+      } catch {
+        toast('Draft unavailable. Reopen the library.')
+      }
+    }
 }
 function shelf(list) {
   try {
@@ -652,7 +972,11 @@ function modal(title, body) {
 }
 function naming(currentPage = false) {
   modal(
-    'Blueprint name',
+    currentPage && root.blueprint_book
+      ? 'Page name'
+      : root.blueprint_book
+        ? 'Book name'
+        : 'Blueprint name',
     '<form id="naming"><input class="field" id="name" aria-label="Name" required maxlength="120" placeholder="Name" value="' +
       esc(currentPage ? bp.label || '' : nameOf()) +
       '"><div class="actions"><button type="submit" class="primary">Rename</button></div></form>',
@@ -672,22 +996,41 @@ function naming(currentPage = false) {
   }
 }
 $('#editName').onclick = () => naming()
+$('#editPage').onclick = () => naming(true)
 $('#create').onclick = () => openDoc(empty('Untitled blueprint'), null)
 $('#library').onclick = startLibrary
 $('#book').onclick = () => {
   const box = $('#pages')
-  box.hidden = !box.hidden
-  box.innerHTML = pages(root)
-    .map((p, i) =>
-      row(
-        p.icons?.[0]?.signal?.name || 'blueprint',
-        p.label || 'Page ' + (i + 1),
-        i + 1,
-        'data-page="' + i + '"',
-      ),
-    )
-    .join('')
-  for (const b of all('[data-page]')) b.onclick = () => switchPage(+b.dataset.page)
+  if (!box.hidden) return showPages(false)
+  showPalette(false)
+  const list = pages(root)
+  box.innerHTML =
+    (list.length > 12
+      ? '<input id="findPage" class="field" type="search" placeholder="Find a page" aria-label="Find a page">'
+      : '') +
+    list
+      .map((p, i) =>
+        row(
+          pageIcons(p)[0] || 'blueprint',
+          p.label || 'Page ' + (i + 1),
+          i + 1,
+          'data-page="' + i + '"' + (i === page ? ' aria-current="page"' : ''),
+        ),
+      )
+      .join('')
+  showPages(true)
+  const rows = all('[data-page]')
+  for (const b of rows)
+    b.onclick = () => {
+      if (+b.dataset.page === page) showPages(false)
+      else switchPage(+b.dataset.page)
+    }
+  rows[page].scrollIntoView({ block: 'nearest' })
+  if ($('#findPage'))
+    $('#findPage').oninput = (e) => {
+      const q = e.target.value.toLowerCase().trim()
+      for (const b of rows) b.hidden = !b.textContent.toLowerCase().includes(q)
+    }
 }
 async function readText(f) {
   if (f.size > 32 * 1024 * 1024) throw Error('Choose a file under 32 MB.')
@@ -768,7 +1111,11 @@ async function copyNow(data) {
       const text = await encoded
       await navigator.clipboard.writeText(text)
     }
-    toast(book ? 'Book copied · ' + pages(data).length + ' pages' : 'Blueprint copied')
+    toast(
+      (book ? 'Book copied · ' + pages(data).length + ' pages' : 'Blueprint copied') +
+        '. Paste into Import string in Factorio.',
+    )
+    flashCopied()
   } catch {
     try {
       const text = await encoded
@@ -784,7 +1131,14 @@ async function copyNow(data) {
     }
   }
 }
-$('#quickCopy').onclick = () => copyNow(root)
+let copiedTimer
+function flashCopied() {
+  const icon = $('#quickCopy i')
+  clearTimeout(copiedTimer)
+  icon.innerHTML = glyph('check')
+  copiedTimer = setTimeout(() => (icon.innerHTML = glyph('copy')), 2000)
+}
+$('#quickCopy').onclick = $('#copyAll').onclick = () => copyNow(root)
 $('#copyPage').onclick = () => copyNow({ blueprint: bp })
 let exportRequest = 0
 $('#export').onclick = async () => {
@@ -858,6 +1212,7 @@ $('#help').onclick = () =>
       ['Select / move', 'V'],
       ['Pan', 'Right drag / Space + drag'],
       ['Zoom', 'Scroll / pinch / + −'],
+      ['Quickbar parts', '1 to 4'],
       ['Sample part', 'Q'],
       ['Erase', 'E'],
       ['Rotate', 'R'],
@@ -866,6 +1221,8 @@ $('#help').onclick = () =>
       ['Duplicate selection', 'Ctrl D'],
       ['Undo / redo', 'Ctrl Z / Ctrl Y'],
       ['Fit', 'F'],
+      ['Previous / next page', 'Page Up / Page Down'],
+      ['Production panel', 'I'],
       ['Recipe icons', 'Alt'],
       ['Build list', 'B'],
       ['Grid', 'G'],
@@ -873,7 +1230,7 @@ $('#help').onclick = () =>
       ['Import', 'Ctrl V'],
       ['Cancel', 'Esc'],
     ]
-      .map(([a, k]) => '<div class="line">' + a + '<kbd>' + k + '</kbd></div>')
+      .map(([a, k]) => '<div class="line">' + a + '<kbd>' + keys(k) + '</kbd></div>')
       .join(''),
   )
 
@@ -912,15 +1269,15 @@ function inspect() {
     inspector.innerHTML =
       header(single ? label(e.name) : selection.size + ' selected') +
       (single
-        ? '<div class="row">' +
-          img(e.name, 34) +
+        ? '<div class="spot">' +
+          img(e.name, 28) +
           '<small>' +
           e.position.x +
-          ' , ' +
+          ', ' +
           e.position.y +
           '  ·  ' +
           size(e).join(' × ') +
-          '</small></div>'
+          ' tiles</small></div>'
         : '') +
       (hasRecipe(e.name) && [...selection].every((t) => t.name === e.name)
         ? '<button id="recipe" class="outline choose">' +
@@ -937,10 +1294,16 @@ function inspect() {
           (e.filters?.[0]?.name ? 'Filter · ' + esc(label(e.filters[0].name)) : 'Set filter') +
           '</button>'
         : '') +
-      '<div class="line">' +
-      btn('rotate', 'spin', 'Rotate') +
-      btn('copy', 'duplicate', 'Duplicate') +
-      btn('trash', 'delete', 'Delete') +
+      '<div class="line edits">' +
+      '<button id="spin" title="Rotate (R)">' +
+      glyph('rotate') +
+      'Rotate</button><button id="duplicate" title="' +
+      keys('Duplicate (Ctrl D)') +
+      '">' +
+      glyph('copy') +
+      'Duplicate</button><button id="delete" class="danger" title="Delete (Del)">' +
+      glyph('trash') +
+      'Delete</button>' +
       '</div>'
     $('#delete').onclick = removeSelected
     $('#duplicate').onclick = duplicate
@@ -1082,6 +1445,7 @@ function rotate() {
   if (brush) {
     brush.direction = ((brush.direction || 0) + 4) % 16
     if (mouse) ghost(mouse)
+    hint()
     paint()
     return
   }
@@ -1115,6 +1479,7 @@ function toggleEnd() {
   e.type = e.type === 'input' ? 'output' : 'input'
   if (brush) {
     if (mouse) ghost(mouse)
+    hint()
     paint()
   } else changed()
 }
@@ -1171,7 +1536,7 @@ canvas.onwheel = (e) => {
   e.preventDefault()
   const b = canvas.getBoundingClientRect()
   zoom(
-    view.scale * Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * 0.0018),
+    view.scale * Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * (e.ctrlKey ? 0.008 : 0.0018)),
     e.clientX - b.left,
     e.clientY - b.top,
   )
@@ -1202,12 +1567,19 @@ canvas.onpointerdown = (e) => {
   }
   if (gesture || pinch) return
   showPalette(false)
-  $('#pages').hidden = true
+  showPages(false)
   canvas.focus()
   const pos = (mouse = coords(e)),
-    item = hit(pos)
+    item = tool === 'area' ? undefined : hit(pos)
   // Always allow panning without changing the active brush or the layout.
-  const type = e.button === 1 || e.button === 2 || space ? 'hand' : tool
+  // One finger pans, too, unless it starts on a part that is already selected.
+  const touchPan = e.pointerType === 'touch' && tool === 'select' && !selection.has(item)
+  const type =
+    e.button === 1 || e.button === 2 || space || touchPan
+      ? 'hand'
+      : tool === 'area'
+        ? 'select'
+        : tool
   if (type === 'hand') {
     e.preventDefault()
     preview = []
@@ -1231,7 +1603,9 @@ canvas.onpointerdown = (e) => {
     x: view.x,
     y: view.y,
     id: e.pointerId,
+    ...(touchPan ? { pressed: item || null } : {}),
   }
+  $('#readout').hidden = true
   if (type === 'hand') canvas.style.cursor = 'grabbing'
   if (type === 'select') {
     showList = false
@@ -1272,6 +1646,10 @@ canvas.onpointermove = (e) => {
     gesture.tap = false
     stroke(gesture.start)
   }
+  if (gesture && gesture.pressed !== undefined) {
+    if (Math.hypot(e.clientX - gesture.px, e.clientY - gesture.py) < 6) return
+    delete gesture.pressed
+  }
   mouse = coords(e)
   const g = gesture
   if (g && e.pointerId !== g.id) return
@@ -1284,11 +1662,13 @@ canvas.onpointermove = (e) => {
           Math.abs(mouse.x - p.x) < 0.62 &&
           Math.abs(mouse.y - p.y) < (Array.isArray(p.id) ? 1.22 : 0.62),
       )
-    canvas.title = port
+    const text = port
       ? (port.output ? 'Out · ' : 'In · ') + [port.id].flat().map(label).join(' + ')
       : hover
         ? label(hover.name) + (hover.recipe ? ' · ' + label(hover.recipe) : '')
         : ''
+    $('#readout').hidden = !text || e.pointerType === 'touch'
+    $('#readout').textContent = text
     if (brush) ghost(mouse)
   } else if (g.type === 'hand') {
     autoFit = false
@@ -1331,6 +1711,13 @@ function finish(cancel = false) {
   if (!g) return
   if (!cancel && marquee)
     for (const e of bp.entities || []) if (overlaps(rect(e), marquee)) selection.add(e)
+  // A tap selects. Dragging a finger only pans.
+  if (!cancel && g.pressed !== undefined) {
+    selection.clear()
+    showList = false
+    filter = null
+    if (g.pressed) selection.add(g.pressed)
+  }
   if (g.move && g.done && !cancel && !invalid) {
     autoFit = false
     checkpoint()
@@ -1342,7 +1729,7 @@ function finish(cancel = false) {
   marquee = null
   invalid = false
   hover = null
-  canvas.style.cursor = tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : 'crosshair'
+  setTool(tool === 'area' && !cancel ? 'select' : tool)
   if (g.done) changed()
   else {
     inspect()
@@ -1361,6 +1748,7 @@ canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = rele
 canvas.onpointerleave = () => {
   if (!gesture) {
     hover = mouse = null
+    $('#readout').hidden = true
     preview = []
     paint()
   }
@@ -1371,6 +1759,9 @@ canvas.ondblclick = (e) => {
 }
 for (const b of all('[data-tool]')) b.onclick = () => mode(b.dataset.tool)
 $('#rotate').onclick = rotate
+$('#flip').onclick = toggleEnd
+$('#zoomIn').onclick = () => zoom(view.scale * 1.25)
+$('#zoomOut').onclick = () => zoom(view.scale * 0.8)
 $('#fit').onclick = fit
 for (const key of ['grid', 'alt'])
   $('#' + key).onclick = () => {
@@ -1394,10 +1785,8 @@ window.onkeydown = (e) => {
         palette()
         showPalette(false)
       }
-      if (e.target.form?.id === 'editGoal') {
-        e.target.value = preferences.goals?.[page] || ''
-        $('#problem').hidden = true
-      }
+      if (e.target.id === 'findPage') showPages(false)
+      if (e.target.form?.id === 'editGoal') showTarget()
       canvas.focus()
     }
     return
@@ -1407,7 +1796,7 @@ window.onkeydown = (e) => {
   if (k === 'escape') {
     finish(true)
     mode('select')
-    $('#pages').hidden = true
+    showPages(false)
     showPalette(false)
     return
   }
@@ -1418,7 +1807,7 @@ window.onkeydown = (e) => {
     if (k === 'z' || k === 'y') $('#' + (k === 'y' || e.shiftKey ? 'redo' : 'undo')).click()
     if (k === 'd') duplicate()
     if (k === 's') {
-      if (save()) toast('Saved locally')
+      if (save()) toast('Saved in this browser')
     }
     if (k === 'a') {
       mode('select')
@@ -1429,6 +1818,8 @@ window.onkeydown = (e) => {
     return
   }
   if (k === ' ') {
+    // Keep Space working for buttons reached with the keyboard.
+    if (e.target.matches('button:focus-visible')) return
     space = true
     e.preventDefault()
     return
@@ -1444,7 +1835,12 @@ window.onkeydown = (e) => {
     else mode(brush ? 'select' : 'pick')
     return
   }
+  if (k >= '1' && k <= '4' && k.length === 1) return $('#quickParts').children[k - 1].click()
   if (k === 't') toggleEnd()
+  if (k === 'pageup' || k === 'pagedown') {
+    e.preventDefault()
+    return stepPage(k === 'pageup' ? -1 : 1)
+  }
   if (k === 'delete' || k === 'backspace') removeSelected()
   const actions = { v: 'select', h: 'hand', e: 'erase' }
   if (Object.hasOwn(actions, k)) mode(actions[k])
@@ -1454,6 +1850,7 @@ window.onkeydown = (e) => {
     g: 'grid',
     b: 'bill',
     f: 'fit',
+    i: 'rates',
     alt: 'alt',
     '?': 'help',
   }
@@ -1543,6 +1940,7 @@ async function openLinkedPlan() {
 queueMicrotask(() => {
   resume()
   openLinkedPlan().finally(() => {
+    if (!root) recent()
     $('#startActions').hidden = false
   })
 })

@@ -1,5 +1,6 @@
-// Unmoduled recipe limits for the workshop layouts. No simulation of inserter or lane timing.
-import { isBrickFloor, pages } from './core.mjs'
+// Unmoduled recipe limits for saved layouts. No simulation of inserter or lane timing.
+import { isBrickFloor, label, pages } from './core.mjs'
+import { parseGoal, planGoal } from './goals.mjs'
 
 const green = 'electronic-circuit'
 const red = 'advanced-circuit'
@@ -107,6 +108,8 @@ export function production(root, bp, settings = {}) {
       icon,
       cap,
       fields,
+      // Units of each input per unit of output, in field order.
+      costs: inputs.map(([, cost]) => cost),
       ...extra,
       calculate: (values) => {
         const limits = inputs.map(([, cost], i) => values[i] / cost)
@@ -345,4 +348,58 @@ export function evaluate(model, values = []) {
       return Number.isFinite(value) ? Math.max(0, Math.min(1e9, value)) : fallback
     }),
   )
+}
+
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
+export const formatRate = (n) => number.format(n)
+
+const friendly = new Map(
+  Object.entries({
+    'advanced-circuit': 'Red chips',
+    'electronic-circuit': 'Green chips',
+    'processing-unit': 'Blue chips',
+    'plastic-bar': 'Plastic bars',
+    'assembling-machine-2': 'Assembler 2',
+    'engine-unit': 'Engines',
+    'chemical-science-pack': 'Blue science',
+    'iron-gear-wheel': 'Iron gears',
+    'copper-plate': 'Copper plates',
+    'iron-plate': 'Iron plates',
+  }),
+)
+export const itemTitle = (id) => friendly.get(id) || label(id)
+
+// The library and the live panel share the same goals, saved supply and units.
+// Keep this read-only so previewing a page never creates or changes preferences.
+export function pageProduction(root, bp, page, preferences = {}) {
+  const target = planGoal(parseGoal(preferences.goals?.[page] || ''), bp)
+  if (target) {
+    const out = formatRate(target.capacity) + '/' + target.unit
+    return { target, summary: { out, icon: target.item, item: itemTitle(target.item) } }
+  }
+
+  const entries = root.blueprint_book?.blueprints
+  const four = entries?.length === 3 && entries.some((p) => p.blueprint?.label === 'Site | Twin science')
+  const twins = entries?.some((p) => p.blueprint?.label === 'PAIR | green to red')
+  const brick = bp.label === 'Site | Stone to brick' || isBrickFloor(bp)
+  const key = four ? 'four' : twins ? 'pair' : brick ? 'brick' : 'page' + page
+  const prefs = preferences[key]
+  const model = production(root, bp, prefs)
+  if (!model) return { summary: { out: '', icon: '', item: '' } }
+
+  const each = model.key === 'research' || four ? ' each' : ''
+  const calculate = (values) => {
+    const result = evaluate(model, values)
+    const out = formatRate(result.rate * 60) + '/min' + each
+    return { ...result, values, summary: { out, icon: model.icon, item: model.item } }
+  }
+  const values = model.fields.map(([, initial], i) => {
+    const value = prefs?.values?.[i]
+    return Number.isFinite(value) ? value : initial
+  })
+  return { key, model, each, calculate, ...calculate(values) }
+}
+
+export function productionSummary(root, page = 0, preferences = {}) {
+  return pageProduction(root, pages(root)[page], page, preferences).summary
 }

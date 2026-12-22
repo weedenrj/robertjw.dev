@@ -101,6 +101,25 @@ export function renderer(canvas, getScene) {
     revision++
   }
   const outline = coalOutline()
+  // Two by two floor tiles, drawn once and repeated under the factory.
+  const floor = document.createElement('canvas')
+  floor.width = floor.height = 64
+  {
+    const c = floor.getContext('2d')
+    for (let i = 0; i < 4; i++) {
+      const x = (i % 2) * 32,
+        y = (i >> 1) * 32
+      c.fillStyle = (i % 2 ^ (i >> 1)) ? '#201f20' : '#2a292a'
+      c.fillRect(x, y, 32, 32)
+      c.fillStyle = '#ffffff0a'
+      c.fillRect(x, y, 32, 1)
+      c.fillRect(x, y, 1, 32)
+      c.fillStyle = '#00000038'
+      c.fillRect(x, y + 31, 32, 1)
+      c.fillRect(x + 31, y, 1, 32)
+    }
+  }
+  let tiles
   const view = { x: 0, y: 0, scale: 36, w: 0, h: 0, grid: true, alt: true }
 
   let pending = false
@@ -135,10 +154,10 @@ export function renderer(canvas, getScene) {
       ctx.drawImage(img, x - s / 2, y - s / 2, s, s)
       return
     }
-    box(x - s * 0.43, y - s * 0.43, s * 0.86, s * 0.86, s * 0.1, '#283442', '#55687a')
+    box(x - s * 0.43, y - s * 0.43, s * 0.86, s * 0.86, s * 0.1, '#3d3c3d', '#6a686a')
     if (view.scale * s >= 14) {
       ctx.save()
-      ctx.fillStyle = '#d6e1e9'
+      ctx.fillStyle = '#e6e1d8'
       ctx.font = 'bold ' + s * 0.36 + 'px monospace'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -212,7 +231,7 @@ export function renderer(canvas, getScene) {
     ctx.closePath()
     ctx.fillStyle = c
     ctx.fill()
-    ctx.strokeStyle = '#080e15'
+    ctx.strokeStyle = '#0d0c0d'
     ctx.lineWidth = 0.04
     ctx.stroke()
     ctx.restore()
@@ -279,7 +298,7 @@ export function renderer(canvas, getScene) {
       ctx.restore()
     } else {
       if (w !== h)
-        box(x - w / 2 + 0.04, y - h / 2 + 0.04, w - 0.08, h - 0.08, 0.11, '#354250', '#738595')
+        box(x - w / 2 + 0.04, y - h / 2 + 0.04, w - 0.08, h - 0.08, 0.06, '#454345', '#7d7a77')
       icon(n, x, y, r)
     }
     if (n === 'electric-mining-drill') {
@@ -288,7 +307,7 @@ export function renderer(canvas, getScene) {
     }
     if (view.alt && e.recipe && view.scale * r > 9) {
       const size = Math.min(1.74, r * 0.48)
-      box(x - size / 2, y - size / 2, size, size, 0.16, '#111821d9', '#080f18cc', 0.055)
+      box(x - size / 2, y - size / 2, size, size, 0.08, '#1b1a1bd9', '#0b0a0bcc', 0.055)
       icon(e.recipe, x, y, size)
     }
     if (
@@ -320,7 +339,52 @@ export function renderer(canvas, getScene) {
       ctx.restore()
     }
   }
-  function draw({ bp, selected, preview, invalid, hover, filter, drag, marquee, annotations, patch }) {
+  // Mark parts the way the game does, with a bracket at each corner.
+  function brackets(rects, color, fill) {
+    if (!rects.length) return
+    const s = view.scale
+    const path = new Path2D()
+    for (const a of rects) {
+      const n = Math.min(0.46, Math.min(a.w, a.h) * 0.3)
+      for (const [x, y, dx, dy] of [
+        [a.x, a.y, 1, 1],
+        [a.x + a.w, a.y, -1, 1],
+        [a.x + a.w, a.y + a.h, -1, -1],
+        [a.x, a.y + a.h, 1, -1],
+      ]) {
+        path.moveTo(x + dx * n, y)
+        path.lineTo(x, y)
+        path.lineTo(x, y + dy * n)
+      }
+      if (fill) {
+        ctx.fillStyle = fill
+        ctx.fillRect(a.x, a.y, a.w, a.h)
+      }
+    }
+    const lw = Math.max(2.4 / s, Math.min(0.075, 5 / s))
+    ctx.lineJoin = 'miter'
+    ctx.lineCap = 'square'
+    ctx.strokeStyle = '#000000b3'
+    ctx.lineWidth = lw + 2.4 / s
+    ctx.stroke(path)
+    ctx.strokeStyle = color
+    ctx.lineWidth = lw
+    ctx.stroke(path)
+  }
+  function draw({
+    bp,
+    selected,
+    preview,
+    invalid,
+    hover,
+    filter,
+    drag,
+    erase,
+    marquee,
+    annotations,
+    patch,
+    spotlight,
+  }) {
     if (!bp) return
     const { scale: s, x: cx, y: cy, w, h } = view
     const pr = Math.min(2, devicePixelRatio || 1)
@@ -330,7 +394,7 @@ export function renderer(canvas, getScene) {
     }
     const X = w / 2 - cx * s,
       Y = h / 2 - cy * s
-    const key = [revision, pr, s, cx, cy, w, h, view.grid, view.alt, patch].join('/')
+    const key = [revision, pr, s, cx, cy, w, h, view.grid, view.alt, patch, spotlight].join('/')
     // Hover, marquee and placement previews never rebuild the full scene.
     if (key !== previous || prevDrag !== drag || prevFilter !== filter) {
       previous = key
@@ -342,9 +406,14 @@ export function renderer(canvas, getScene) {
       }
       ctx = scene
       ctx.setTransform(pr, 0, 0, pr, 0, 0)
-      ctx.fillStyle = '#111821'
+      ctx.fillStyle = '#232223'
       ctx.fillRect(0, 0, w, h)
-      if (view.grid) {
+      if (view.grid && s >= 7) {
+        tiles ||= ctx.createPattern(floor, 'repeat')
+        tiles.setTransform(new DOMMatrix([s / 32, 0, 0, s / 32, X, Y]))
+        ctx.fillStyle = tiles
+        ctx.fillRect(0, 0, w, h)
+      } else if (view.grid) {
         let step = 1
         while (step * s < 12) step *= 2
         for (let j = 0; j < 2; j++) {
@@ -352,7 +421,7 @@ export function renderer(canvas, getScene) {
             max = j ? h : w
           for (let a = Math.floor(-ofs / s / step) * step; a * s + ofs <= max; a += step) {
             const i = Math.floor(a * s + ofs) + 0.5
-            const c = (a / step) % 5 === 0 ? '#2a3542' : '#1e2935'
+            const c = (a / step) % 5 === 0 ? '#363436' : '#2b2a2b'
             if (j) line(0, i, w, i, 1, c)
             else line(i, 0, i, h, 1, c)
           }
@@ -375,7 +444,7 @@ export function renderer(canvas, getScene) {
         hView = h
       for (const t of bp.tiles || []) {
         const { x, y } = t.position
-        if (visible(x, y, 1, 1)) box(x, y, 1, 1, 0, '#53606a66', '#737c8522')
+        if (visible(x, y, 1, 1)) box(x, y, 1, 1, 0, '#6a676366', '#8a868022')
       }
       for (const e of ents) {
         byID.set(e.entity_number, e)
@@ -432,18 +501,29 @@ export function renderer(canvas, getScene) {
           const ids = [id].flat()
           const w = 1.22 * scale,
             h = w * ids.length
+          const lit = !!spotlight && ids.includes(spotlight)
+          if (lit)
+            box(
+              x - w / 2 - 0.2 * scale,
+              y - h / 2 - 0.2 * scale,
+              w + 0.4 * scale,
+              h + 0.4 * scale,
+              0.2 * scale,
+              '#ffb64c4d',
+            )
           box(
             x - w / 2,
             y - h / 2,
             w,
             h,
-            0.24 * scale,
-            ids.includes('coal') ? '#768592' : '#151e27',
-            '#536475',
+            0.1 * scale,
+            ids.includes('coal') ? '#8a8783' : '#1b1a1b',
+            lit ? '#ffb64c' : '#6a686a',
+            lit ? Math.max(0.09, 2 / s) : 0.03,
           )
           ids.forEach((n, i) => icon(n, x, y - h / 2 + (i + 0.5) * w, scale))
           const d = dx < 0 ? 4 : dx > 0 ? 12 : dy < 0 ? 8 : 0
-          arrow(x - dx * 0.86, y - dy * 0.86, output ? d + 8 : d, '#d6e0ea', 0.19)
+          arrow(x - dx * 0.86, y - dy * 0.86, output ? d + 8 : d, lit ? '#ffb64c' : '#e6e1d8', 0.19)
         }
       }
     }
@@ -451,21 +531,13 @@ export function renderer(canvas, getScene) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.setTransform(s * pr, 0, 0, s * pr, X * pr, Y * pr)
-    const outlines = filter
-      ? (bp.entities || []).filter((e) => e.name === filter).map((e) => [rect(e), true])
-      : [...selected].map((e) => [rect(e), true])
-    if (hover && !selected.has(hover)) outlines.push([rect(hover), false])
-    for (const [a, sel] of outlines)
-      box(
-        a.x,
-        a.y,
-        a.w,
-        a.h,
-        0.08,
-        sel ? '#ffab3520' : '#ffffff0b',
-        sel ? '#ffb448' : '#acbbc8',
-        1.8 / s,
-      )
+    brackets(
+      (filter ? (bp.entities || []).filter((e) => e.name === filter) : [...selected]).map(rect),
+      '#ffc233',
+      '#ffc23324',
+    )
+    if (hover && !selected.has(hover))
+      brackets([rect(hover)], erase ? '#ff5a4d' : '#ffe9b0', erase ? '#ff5a4d30' : '')
     for (const e of preview || []) {
       const a = rect(e)
       ctx.globalAlpha = 0.76
@@ -476,13 +548,13 @@ export function renderer(canvas, getScene) {
         a.y,
         a.w,
         a.h,
-        0.075,
+        0.03,
         invalid ? '#ff534944' : '#91ffaf22',
         invalid ? '#ff574e' : '#6cec94',
         2 / s,
       )
     }
-    if (marquee) box(marquee.x, marquee.y, marquee.w, marquee.h, 0, '#ffb44718', '#ffb447', 1 / s)
+    if (marquee) box(marquee.x, marquee.y, marquee.w, marquee.h, 0, '#ffc2331a', '#ffc233', 1.5 / s)
   }
   return { view, paint, invalidate }
 }

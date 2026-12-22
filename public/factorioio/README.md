@@ -2,13 +2,15 @@
 
 [Open the editor](https://www.robertjw.dev/beltprint)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a library design. The logo returns to the start screen. The blueprint name opens file and view options.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a library design. The logo returns to the start screen, which lists recent drafts. The blueprint name opens file and view options.
 
-**I/O** shows the direct ingredients for your target and the capacity of placed machines. Enter rates per minute or per second. Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
+The **Production** panel shows the direct ingredients for your target and the capacity of placed machines. To set a target, choose the item, an amount, and per minute or per second. A page with no target keeps that form behind **Compare with a target**. Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
 
-Choose **Parts** to place more items. Right-drag to pan, scroll or pinch to zoom, and press F to fit. Press R to rotate, E to erase and Esc to finish. Double-click a machine to set its recipe. Use ? for shortcuts.
+On designs with adjustable inputs, lower any input to see the new rate, the bottleneck and how much more it needs. The limiting input is also marked on the grid where its belt enters. **Full supply** restores the defaults. Close the panel for more room. The result stays in the header, or in the bar at the bottom of a phone screen.
 
-Import a string, drop a text file, or open a saved design in Library. The yellow **Copy book** button copies every page together for the Import string dialog in Factorio. To copy one page, click the book title and choose **Copy page only**. For a standalone blueprint, use **Copy**. **I/O** shows production estimates, adjustable inputs and hookups. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
+Pick a part from the quickbar at the bottom, or press 1 to 4. Choose **Parts** for everything else. Right-drag to pan, scroll or pinch to zoom, and press F to fit. Press R to rotate, E to erase and Esc to finish. Double-click a machine to set its recipe. Press I for the Production panel and Page Up or Page Down to change pages. Use ? for shortcuts. On a touch screen, drag to pan and tap to select, then drag the selected part to move it.
+
+Import a string, drop a text file, or open a saved design in Library. The green **Copy book** button copies every page together for the Import string dialog in Factorio. To copy one page, open the arrow beside it and choose **This page only**. For a standalone blueprint, use **Copy**. Tabs under the title switch pages, and each page keeps its own undo history until you close the design. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
 
 Rates use base recipes without modules or beacons. They assume full power and working logistics.
 
@@ -21,6 +23,8 @@ Edits stay in localStorage for this browser profile and site. Clearing site data
 Factorio icons © Wube Software Ltd. All rights reserved. No redistribution. This independent, noncommercial tool displays icons from the [official Factorio Wiki](https://wiki.factorio.com/Factorio:Copyrights). The [Factorio terms](https://factorio.com/terms-of-service) apply. Requests use a fixed list of filenames and omit the page URL. Unknown mod items and unavailable icons use initials. No blueprint strings are sent to the wiki.
 
 [Factorissimo 3](https://mods.factorio.com/mod/factorissimo-2-notnotmelon) 3.12.5 provides the factory icons and building artwork. Credit to MagmaMcFry, LambdaLemon, TheKingJo and contributors. See the [mod license](factorissimo/LICENSE).
+
+The interface uses [Titillium Web](fonts/OFL.txt) under the SIL Open Font License.
 
 ## Development
 

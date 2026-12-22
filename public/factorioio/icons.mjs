@@ -1,5 +1,12 @@
 const paths = {
   down: 'm6 9 6 6 6-6',
+  up: 'm6 15 6-6 6 6',
+  left: 'm15 6-6 6 6 6',
+  right: 'm9 6 6 6-6 6',
+  minus: 'M5 12h14',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  alert: 'M12 3.5 22 20H2ZM12 10v4.5m0 2.6v.1',
+  area: 'M4 8V4h4m3 0h2m3 0h4v4m0 3v2m0 3v4h-4m-3 0h-2m-3 0H4v-4m0-3v-2',
   close: 'm6 6 12 12M6 18 18 6',
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   io: 'M3 7h17m-5-5 5 5-5 5m6 5H4l5 5m-5-5 5-5',
