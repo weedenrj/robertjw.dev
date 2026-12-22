@@ -796,7 +796,18 @@ textarea {
 }
 .launch b {
   color: var(--gold);
-  margin-left: 3px;
+}
+.tagline {
+  margin: 10px auto 0;
+  color: #b8c5d6;
+  text-wrap: balance;
+}
+.workshop-link {
+  margin: 26px 0 0;
+}
+.workshop-link a {
+  color: var(--gold);
+  text-underline-offset: 4px;
 }
 
 #calculator {

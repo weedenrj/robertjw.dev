@@ -40,6 +40,14 @@ Robert takes on defined projects alongside his full-time role as a Staff Softwar
 - [SageLabs](https://sagelabs-eight.vercel.app/): Original business focused on web3 development and independent contracted projects.
 - [Work section](https://www.robertjw.dev/#work): Includes additional project notes for Eternity RPG, SageLabs, and other selected work.
 
+## Beltprint
+
+- [Beltprint](https://www.robertjw.dev/beltprint) is Robert Weeden’s free, open-source Factorio 2.x blueprint editor and production calculator, formerly called Factorio IO. Players can set a production target, estimate ingredient rates and machine counts, edit layouts and export blueprint strings or books to Factorio. Drafts stay in the browser.
+- [Blueprint library](https://www.robertjw.dev/beltprint/blueprints) includes individual layouts, connection notes, downloads and editor links. Some designs require Factorissimo 3.
+- [Stone brick factory](https://www.robertjw.dev/beltprint/blueprints/brick-small) uses 24 electric furnaces to process up to 30 stone per second.
+- [Twin science factories](https://www.robertjw.dev/beltprint/blueprints/science-four) target 90 packs per minute each for automation, logistic, chemical and military science.
+- [Workshop notes](https://www.robertjw.dev/factorioio/README.md) document controls, rate assumptions, measured throughput and setup instructions.
+
 ## Writing
 
 - [Take a Step Back](https://www.robertjw.dev/#take-a-step-back): Essay on reconsidering inherited architecture, clarifying required behavior, and generating reproducible API and client construction. Published October 14, 2026.

@@ -25,7 +25,9 @@ import { renderer } from './render.mjs'
 import { itemIcon as img } from './art.mjs'
 import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
+import { library } from './library.mjs'
 
+const startTitle = document.title
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)]
 const esc = (s) =>
@@ -84,20 +86,6 @@ const getScene = () => ({
   patch: bp && isMine(bp) && preferences.patch !== false,
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
-const library = [
-  ['Brick-small', 'Stone bricks · Electric · Factory 1', 'stone-brick'],
-  ['Steel-small', 'Steel · Small factory · 360/min', 'steel-plate'],
-  ['Science-four', 'Twin science · 90/min each', 'blueprint-book'],
-  ['Research-165', 'Research · 165 labs', 'lab'],
-  ['Plastic-max', 'Plastic · Three wells', 'plastic-bar'],
-  ['Coal-west', 'Coal · Two west exits', 'coal'],
-  ['Coal-west-single', 'Coal · One west exit', 'coal'],
-  ['Twin-factories', 'Twin factories', 'blueprint-book'],
-  ['First-oil', 'First oil', 'plastic-bar'],
-  ['Nauvis-book', 'Nauvis book', 'blueprint-book'],
-  ['Red-chips-45', 'Red circuits · 45/min', 'advanced-circuit'],
-  ['Red-chips-medium', 'Red circuits · 225/min', 'advanced-circuit'],
-].map(([name, title, icon]) => ({ name, title, icon }))
 let timer,
   saver,
   index = {}
@@ -197,7 +185,7 @@ function update() {
     page + 1 + ' / ' + pages(root).length + '  ·  ' + (bp.label || 'Untitled')
   $('#export').disabled = !(bp.entities?.length || bp.tiles?.length || root.blueprint_book)
   updateCopy()
-  document.title = nameOf() + ' · Factorio IO'
+  document.title = nameOf() + ' · Beltprint'
   if (!$('#sidebar').hidden) rates()
   annotations = [...ports(bp), ...linePorts(bp)]
   inspect()
@@ -267,7 +255,7 @@ function startScreen() {
   $('header').hidden = $('main').hidden = true
   $('#start').hidden = false
   $('#notice').hidden = true
-  document.title = 'Factorio IO · Blueprint editor'
+  document.title = startTitle
   try {
     localStorage.removeItem(storage + 'last')
   } catch {}
@@ -613,7 +601,6 @@ function shelf(list) {
       )
       .join('') +
     '<h3>From the workshop</h3>' +
-    row('electronic-circuit', 'Green circuits', '', 'id="startTemplate"') +
     library.map(({ title, icon }, i) => row(icon, title, '', 'data-example="' + i + '"')).join('')
   for (const b of list.querySelectorAll('[data-draft]'))
     b.onclick = () => {
@@ -666,7 +653,6 @@ function shelf(list) {
         toast(e.message)
       }
     }
-  list.querySelector('#startTemplate').onclick = () => openDoc(starter())
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -877,7 +863,7 @@ $('#credits').onclick = () =>
       <p>Factorio icons © Wube Software Ltd. All rights reserved. No redistribution.</p>
       <p>Icons come from the <a href="https://wiki.factorio.com/Factorio:Copyrights" target="_blank" rel="noopener">official Factorio Wiki</a>. The <a href="https://factorio.com/terms-of-service" target="_blank" rel="noopener">Factorio terms</a> apply.</p>
       <p>Factory buildings and icons from <a href="https://mods.factorio.com/mod/factorissimo-2-notnotmelon" target="_blank" rel="noopener">Factorissimo 3</a> by MagmaMcFry, LambdaLemon, TheKingJo and contributors. <a href="/factorioio/factorissimo/LICENSE" target="_blank" rel="noopener">MIT license</a></p>
-      <p>Factorio IO is an independent, noncommercial fan tool. Wube does not sponsor or endorse it.</p>
+      <p>Beltprint is an independent, noncommercial fan tool. Wube does not sponsor or endorse it.</p>
     </div>`,
   )
 $('#help').onclick = () =>
@@ -1530,7 +1516,7 @@ async function openLinkedPlan() {
   }
   const initial = root
   const localFile = window.updates && /^[\w-]+$/.test(key)
-  const sample = key === 'Green-circuits' || localFile ? { name: key } : library.find((f) => f.name === key)
+  const sample = localFile ? { name: key } : library.find((f) => f.name === key)
   if (!sample) return toast('Blueprint unavailable')
   loadingPlan = true
   $('#quickCopy').disabled = true

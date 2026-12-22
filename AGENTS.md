@@ -6,7 +6,7 @@ Edit the site directly in `public/`. Everything there ships. Keep private drafts
 
 ## Workflows
 
-- [Factorio IO](.agents/skills/factorio-io/SKILL.md) for the editor and factory designs. Start at `/factorioio/`.
+- [Beltprint](.agents/skills/factorio-io/SKILL.md) for the editor and factory designs. Start at `/beltprint`.
 - [Search report](.agents/skills/search-report/SKILL.md) for traffic, rankings and AI citations.
 - [Writing pipeline](.agents/skills/writing-pipeline/SKILL.md) for interviews and drafts.
 - [Rob writing](.agents/skills/rob-writing/SKILL.md) for voice and editorial checks.

@@ -3,25 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      name="description"
-      content="Build, edit and export Factorio blueprints and books on a tile grid. Free and open source. Drafts stay in your browser."
-    />
+    <title>Beltprint · Factorio blueprint editor and production calculator</title>
+    <meta name="description" content="Plan a Factorio production line, calculate machine counts and ingredient rates, and edit or export blueprints and books for free in your browser." />
     <meta name="theme-color" content="#151920" />
     <meta name="referrer" content="no-referrer" />
-    <link rel="canonical" href="https://www.robertjw.dev/factorioio" />
+    <link rel="canonical" href="https://www.robertjw.dev/beltprint" />
     <link rel="stylesheet" href="/factorioio/studio.css" />
-    <title>Factorio IO · Blueprint editor</title>
     <link rel="icon" href="/factorioio/mark.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Beltprint" />
+    <meta property="og:url" content="https://www.robertjw.dev/beltprint" />
+    <meta property="og:title" content="Beltprint · Factorio blueprint editor and production calculator" />
+    <meta property="og:description" content="Start with a production target or import a blueprint. Lay out the factory, check the rates and copy the result into Factorio." />
+    <meta property="og:image" content="https://www.robertjw.dev/assets/images/projects/beltprint.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="628" />
+    <meta property="og:image:alt" content="A blue factory schematic becomes a working assembly line with an orange robot arm moving copper coils." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Beltprint · Factorio blueprint editor and production calculator" />
+    <meta name="twitter:description" content="Plan your factory, check production rates and copy blueprints into Factorio. Free and open source." />
+    <meta name="twitter:image" content="https://www.robertjw.dev/assets/images/projects/beltprint.jpg" />
+    <meta name="twitter:image:alt" content="A blue factory schematic becomes a working assembly line with an orange robot arm moving copper coils." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": "https://www.robertjw.dev/beltprint#app",
+        "name": "Beltprint",
+        "alternateName": "Factorio IO",
+        "url": "https://www.robertjw.dev/beltprint",
+        "description": "Free browser editor for Factorio 2.x blueprints and books. Calculate production rates and machine counts, lay out a factory and export the design to Factorio.",
+        "image": "https://www.robertjw.dev/assets/images/projects/beltprint.jpg",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "creator": {
+          "@type": "Person",
+          "@id": "https://www.robertjw.dev/#robert-weeden",
+          "name": "Robert Weeden",
+          "url": "https://www.robertjw.dev/"
+        },
+        "hasPart": { "@id": "https://www.robertjw.dev/beltprint/blueprints" }
+      }
+    </script>
   </head>
   <body>
     <section id="start" aria-label="Blueprints">
       <div class="launch">
         <h1>
-          <img width="44" height="44" src="/factorioio/mark.svg" alt="" /><span
-            >Factorio<b>IO</b></span
-          >
+          <img width="44" height="44" src="/factorioio/mark.svg" alt="" />
+          <span>Belt<b>print</b></span>
         </h1>
+        <p class="tagline">Free Factorio blueprint editor and production calculator</p>
         <div id="startActions" hidden>
           <form id="startGoal" class="goal-entry">
             <i data-icon="target"></i>
@@ -45,12 +81,13 @@
           </div>
         </div>
         <p id="startError" hidden>The editor failed to load. <a href="">Retry</a></p>
+        <p class="workshop-link"><a href="/beltprint/blueprints">Browse Factorio blueprints and books →</a></p>
         <noscript>Enable JavaScript to open the editor.</noscript>
       </div>
     </section>
     <header hidden>
       <button id="home" title="Back to start">
-        <img width="28" height="28" src="/factorioio/mark.svg" alt="Factorio IO" />
+        <img width="28" height="28" src="/factorioio/mark.svg" alt="Beltprint" />
       </button>
       <button id="file" title="Blueprint menu" popovertarget="menu">
         <span id="title"></span><i data-icon="down"></i>
@@ -162,7 +199,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?v=5').catch((error) => {
+      import('/factorioio/studio.mjs?v=6').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

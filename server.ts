@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import { watch } from 'node:fs'
+import { blueprintPage } from './beltprint'
 
 const dev = Bun.argv.includes('--dev')
 const root = await realpath(import.meta.dir + '/public')
@@ -51,7 +52,13 @@ const server = Bun.serve({
     if (dev && path === '/__dev.js') return new Response(Bun.file(import.meta.dir + '/dev.js'))
     if (dev && path === '/__updates' && req.headers.get('origin') === url.origin && server.upgrade(req)) return
 
-    if (path === '/factorioio') path += '/'
+    if (['/factorioio', '/factorioio/', '/factorioio/index.html', '/beltprint/'].includes(path)) {
+      return Response.redirect('/beltprint' + url.search, 308)
+    }
+    if (path === '/beltprint/blueprints' || path.startsWith('/beltprint/blueprints/')) {
+      return blueprintPage(path)
+    }
+    if (path === '/beltprint') path = '/factorioio/index.html'
     if (path.endsWith('/')) path += 'index.html'
     const file = await realpath(root + path).catch(() => null)
     if (file?.startsWith(root + '/')) {
