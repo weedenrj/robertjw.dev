@@ -46,8 +46,8 @@ Factorio icons © Wube Software Ltd. All rights reserved. No redistribution. Thi
 
 ## Development
 
-Use Node 24. From the repository root, run `npm ci` once and `npm run dev` to start the editor. Open [the workshop](http://127.0.0.1:8765/factorioio/) or [the brick factory interior](http://127.0.0.1:8765/factorioio/?plan=Brick-small&page=2). If the port is busy, use the port Vite prints.
+From the repository root, run `bun dev` to start the editor. Open [the workshop](http://127.0.0.1:8765/factorioio/) or [the brick factory interior](http://127.0.0.1:8765/factorioio/?plan=Brick-small&page=2). If the port is busy, set a different port with `PORT=8766 bun dev`.
 
-CSS updates in place. Saving the open blueprint file refreshes its preview on the current page. If you edited the design in the browser, reopen the link to see the disk version. JavaScript changes reload the editor. Run `npm test` for the existing checks. Production serves the same static files without Vite or a build step.
+CSS updates in place. Saving the open blueprint file refreshes its preview on the current page. If you edited the design in the browser, reopen the link to see the disk version. JavaScript changes reload the editor. Run `bun start` to check production behavior on port 8080.
 
 The [MIT license](LICENSE) covers this editor and its bundled sample designs. Third-party assets retain their own terms.

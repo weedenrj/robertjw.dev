@@ -545,11 +545,11 @@ function row(item, text, sub = '', extra = '') {
 // Only follow the disk copy while the editor still shows the original design.
 let designPreview
 function openExample(sample, plan, id, start, settings) {
-  if (openDoc(plan, id, start, settings) && import.meta.hot) {
+  if (openDoc(plan, id, start, settings) && window.updates) {
     designPreview = { name: sample.name, id: docId, original: JSON.stringify(root) }
   }
 }
-if (import.meta.hot) {
+if (window.updates) {
   const clean = () =>
     designPreview &&
     designPreview.id === docId &&
@@ -557,7 +557,7 @@ if (import.meta.hot) {
     !dialog.open &&
     JSON.stringify(root) === designPreview.original
 
-  import.meta.hot.on('blueprint', async ({ name, text }) => {
+  window.addEventListener('blueprint', async ({ detail: { name, text } }) => {
     if (designPreview?.name !== name || designPreview.id !== docId) return
     // A newer save can finish decoding first.
     const current = { ...designPreview }
@@ -571,7 +571,7 @@ if (import.meta.hot) {
       toast(error.message)
     }
   })
-  import.meta.hot.on('vite:beforeFullReload', () => {
+  window.addEventListener('before-reload', () => {
     if (!clean()) return
     const query = new URLSearchParams({ plan: designPreview.name, page: page + 1 })
     history.replaceState(null, '', '?' + query)
@@ -1529,7 +1529,7 @@ async function openLinkedPlan() {
     return
   }
   const initial = root
-  const localFile = import.meta.hot && /^[\w-]+$/.test(key)
+  const localFile = window.updates && /^[\w-]+$/.test(key)
   const sample = key === 'Green-circuits' || localFile ? { name: key } : library.find((f) => f.name === key)
   if (!sample) return toast('Blueprint unavailable')
   loadingPlan = true

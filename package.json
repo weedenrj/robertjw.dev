@@ -1,11 +1,9 @@
 {
+  "name": "robertjw-dev",
   "private": true,
+  "packageManager": "bun@1.4.3",
   "scripts": {
-    "dev": "vite",
-    "test": "node --test tests/factorioio.test.mjs"
-  },
-  "devDependencies": {
-    "vite": "8.4.5"
-  },
-  "name": "robertjw-dev"
+    "dev": "bun --watch server.ts --dev",
+    "start": "bun server.ts"
+  }
 }

@@ -1,11 +1,11 @@
 # Discoverability operations
 
-The public site is static HTML/CSS served by Caddy on Railway. Vince runs as a separate service with persistent storage. There is no frontend build or application runtime.
+The public site is static HTML/CSS served by Bun on Railway. Vince runs as a separate service with persistent storage. There is no frontend build.
 
 - Website: https://www.robertjw.dev/
 - Railway project: `37ec586d-0547-4af4-8c2d-b5787baa0c69`
 - Website service: `5d0fbe5a-540d-4247-b4d4-e9d942aaf1d7`
-- Deployments: GitHub `weedenrj/robertjw.dev`, branch `main`, automatic deploys enabled, Dockerfile builder, health check `/`.
+- Deployments: GitHub `weedenrj/robertjw.dev`, branch `main`, automatic deploys enabled, health check `/`.
 - Vince service: `a479d07f-f963-4ce9-a7db-856e52cb7297`, volume mounted at `/data`, patched v1.11.8 build in `operations/vince/`, start command `/vince serve`.
 - Private analytics dashboard: https://vince-production-14fb.up.railway.app/; site ID `robertjw.dev` (Vince normalizes away `www`).
 - Google Search Console property: `https://www.robertjw.dev/`. Keep the verification tag in the homepage.

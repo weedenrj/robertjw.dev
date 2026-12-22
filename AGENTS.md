@@ -1,26 +1,23 @@
-# Project workflows
+# robertjw.dev
 
-Apply `like-rob` for Rob's preferences. This personal website is not a Vally repository.
+Run `bun dev` from the repo root. Open http://127.0.0.1:8765/ or set `PORT` for another checkout. There is no install or build step.
 
-Keep reusable agent workflows in `.agents/skills/`, not a `docs/` folder.
-Every automation for this project must explicitly link to an existing supporting `SKILL.md` in its prompt. Keep the workflow in that skill rather than duplicating it in the schedule.
+Edit the site directly in `public/`. Everything there ships. Keep private drafts, analytics, interview notes and history excerpts in the private directories named by the relevant skill.
 
-- `search-report`: daily traffic, rankings, AI citations, and suggested improvements.
-- `writing-pipeline`: discover topics from real work, interview Rob, and advance private drafts.
-- `rob-writing`: Rob's voice, evidence, and editorial checks.
+## Workflows
 
-The public website is static HTML in `public/`. Files there are deployable content; keep interview notes, history excerpts, analytics, and unapproved drafts in the private artifact directory named by the skills.
+- [Factorio IO](.agents/skills/factorio-io/SKILL.md) for the editor and factory designs. Start at `/factorioio/`.
+- [Search report](.agents/skills/search-report/SKILL.md) for traffic, rankings and AI citations.
+- [Writing pipeline](.agents/skills/writing-pipeline/SKILL.md) for interviews and drafts.
+- [Rob writing](.agents/skills/rob-writing/SKILL.md) for voice and editorial checks.
 
-## Factorio IO
+Keep reusable workflows in `.agents/skills/`. Each automation prompt must link to an existing supporting `SKILL.md`. Keep the workflow in the skill.
 
-For editor or factory design requests, start in [the workshop](.agents/skills/factorio-io/SKILL.md). Run `npm ci` once per checkout, then `npm run dev` and open `/factorioio/` on the printed port.
+## Hosting
 
-## Hosting and deployment
+Use `bun start` to check production behavior on port 8080. `server.ts` handles static files, redirects, IndexNow and the Masonry proxy. Check affected URLs and a real 404 after routing changes.
 
-Edit the static HTML and CSS directly; no package install or frontend build is needed.
-The Railway `website` service builds the root `Dockerfile` on pushes to `main` and checks `/` before completing deployment. Manual deployment uses `railway up --service website` from the linked project.
-Caddy serves static files, returns real 404s, and redirects old resume and index URLs. DNS is managed in the existing Vercel account; hosting is on Railway.
-To check the production server locally, run `docker build -t robertjw-site .`, then `docker run --rm -p 8080:8080 robertjw-site`.
+Railway hosts the `website` service and checks `/` on deployment. Pushes to `main` trigger deployment. Manual deployment uses `railway up --service website` from the linked project. Vercel manages DNS.
 
 ## ImprovMX email forwarding
 
