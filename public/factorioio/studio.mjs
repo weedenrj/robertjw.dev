@@ -21,19 +21,15 @@ import { parseGoal, goalText, goalItems, buildLine, linePorts } from './goals.mj
 import { showRates } from './calculator.mjs'
 import { isMine } from './rates.mjs'
 import { renderer } from './render.mjs'
-import { itemIcon as img } from './art.mjs'
+import { itemIcon as img, esc } from './art.mjs'
 import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
 import * as store from './storage.mjs'
+import { showLibrary, ago } from './library.mjs'
 
 const startTitle = document.title
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)]
-const esc = (s) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  )
 const btn = (icon, id, title) =>
   '<button id="' +
   id +
@@ -56,6 +52,7 @@ for (const el of all('button[title]')) {
 }
 const canvas = $('#canvas'),
   dialog = $('#dialog'),
+  libraryWindow = $('#libraryWindow'),
   inspector = $('#inspector')
 let root,
   bp,
@@ -107,14 +104,17 @@ function toast(text) {
 }
 const nameOf = () => root.blueprint_book?.label || bp.label || 'Untitled blueprint'
 let unsaved = false
+function markSaved() {
+  unsaved = false
+  $('#saved').dataset.state = 'saved'
+  $('#saved').textContent = 'Saved'
+}
 function save() {
   clearTimeout(saver)
   if (!root) return false
   try {
     store.write(docId, { root, page, preferences }, true)
-    unsaved = false
-    $('#saved').dataset.state = 'saved'
-    $('#saved').textContent = 'Saved'
+    markSaved()
     return true
   } catch {
     unsaved = true
@@ -227,8 +227,11 @@ function update() {
   inspect()
   paint()
 }
-function checkpoint() {
-  const snapshot = JSON.stringify(bp)
+function checkpoint(at = page) {
+  const history = histories.get(at)
+  if (!history) return
+  const { back, forward } = history
+  const snapshot = JSON.stringify(pages(root)[at])
   const limit = Math.max(2, Math.min(80, Math.floor(18000000 / snapshot.length)))
   if (back.length >= limit) back.splice(0, back.length - limit + 1)
   back.push(snapshot)
@@ -241,12 +244,11 @@ function changed() {
 function restore(from, to) {
   if (!from.length || gesture) return
   to.push(JSON.stringify(bp))
-  const snapshot = JSON.parse(from.pop()),
-    name = bp.label
+  const snapshot = JSON.parse(from.pop())
   for (const k of Object.keys(bp)) delete bp[k]
   Object.defineProperties(bp, Object.getOwnPropertyDescriptors(snapshot))
   mode('select')
-  if (root.blueprint_book && snapshot.label !== name) setupBook(pages(root))
+  if (root.blueprint_book) setupBook(pages(root))
   changed()
 }
 $('#undo').onclick = () => restore(back, forward)
@@ -335,12 +337,12 @@ function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
   histories = new Map()
   $('#start').hidden = true
   $('header').hidden = $('main').hidden = false
-  if (dialog.open && $('#startFiles')) dialog.close()
   showPalette(false)
   for (const id of ['#menu', '#copyMenu']) if ($(id).matches(':popover-open')) $(id).hidePopover()
   setupBook(pages(doc))
   switchPage(i, false)
   if (saved) {
+    markSaved()
     try {
       store.set('last', id)
     } catch {}
@@ -376,7 +378,9 @@ function load(id, at) {
     return true
   }
   const data = store.read(id)
-  return openDoc(data.root, id, at ?? data.page, data.preferences, true)
+  const opened = openDoc(data.root, id, at ?? data.page, data.preferences, true)
+  if (opened && at != null && at !== data.page) dirty()
+  return opened
 }
 function mode(next, source = null) {
   brush = source
@@ -527,6 +531,8 @@ function chooseItem(anchor, current, done) {
   const box = $('#itemPicker'),
     query = $('#itemQuery'),
     tiles = $('#itemTiles')
+  const host = anchor.closest('dialog') || document.body
+  if (box.parentNode !== host) host.append(box)
   const fill = () => {
     const q = query.value.toLowerCase().trim()
     tiles.innerHTML =
@@ -813,7 +819,7 @@ if (window.updates) {
     designPreview &&
     designPreview.id === docId &&
     !gesture &&
-    !dialog.open &&
+    !dialog.open && !libraryWindow.open &&
     JSON.stringify(root) === designPreview.original
 
   window.addEventListener('blueprint', async ({ detail: { name, text } }) => {
@@ -843,16 +849,60 @@ async function example(sample) {
 }
 function startLibrary() {
   flush()
-  modal('Library', '<div class="scroll" id="startFiles"></div>')
-  shelf($('#startFiles'))
-}
-function ago(time) {
-  const minutes = Math.round((Date.now() - time) / 60000)
-  if (!Number.isFinite(minutes)) return ''
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return minutes + ' min ago'
-  if (minutes < 1440) return Math.round(minutes / 60) + ' h ago'
-  return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  showLibrary({
+    currentId: docId,
+    unsaved,
+    open: load,
+    import: importDialog,
+    export: exportDialog,
+    target: startScreen,
+    copy: copyNow,
+    chooseItem,
+    // Stage edits separately so a quota error leaves both the canvas and the saved draft intact.
+    read(id) {
+      return id === docId ? structuredClone({ root, page, preferences }) : store.read(id)
+    },
+    write(id, doc, { order, rename }) {
+      const entry = store.write(id, doc, id === docId)
+      if (id !== docId) return entry
+      if (rename != null) checkpoint(rename)
+      if (order) {
+        const remapped = new Map()
+        order.forEach((old, i) => {
+          if (histories.has(old)) remapped.set(i, histories.get(old))
+        })
+        histories = remapped
+        root = doc.root
+        preferences = doc.preferences
+        setupBook(pages(root))
+        switchPage(doc.page, false)
+      } else {
+        // Keep the user's zoom and selection while changing a name or icon.
+        const subject = (doc) => rename == null ? doc.blueprint_book : pages(doc)[rename]
+        const { label, icons } = subject(doc.root)
+        subject(root).label = label
+        if (icons) subject(root).icons = icons
+        setupBook(pages(root))
+        update()
+      }
+      markSaved()
+      return { ...entry, unsaved: false }
+    },
+    remove(id) {
+      const draft = id === docId && unsaved ? { root, page, preferences } : null
+      const removed = store.remove(id, draft)
+      if (id === docId) {
+        clearTimeout(saver)
+        unsaved = false
+        startScreen()
+      }
+      return removed
+    },
+    closed() {
+      if (!root) recent()
+      if (unsaved) save()
+    },
+  })
 }
 const draftNote = (d) => (d.pages > 1 ? d.pages + ' pages · ' : '') + ago(d.time)
 function recent() {
@@ -880,64 +930,6 @@ function recent() {
         toast('Draft unavailable. Reopen the library.')
       }
     }
-}
-function shelf(list) {
-  const docs = store.list().map((entry) => [entry.id, entry])
-  list.innerHTML =
-    (docs.length ? '' : '<p>Your library is empty.</p>') +
-    docs
-      .map(
-        ([id, d], i) =>
-          '<div class="draft' +
-          (id === docId ? ' current' : '') +
-          '">' +
-          row(d.book ? 'blueprint-book' : 'blueprint', d.name, '', 'data-draft="' + i + '"') +
-          '<button class="trash" aria-label="Delete ' +
-          esc(d.name) +
-          '" title="Delete local copy" data-trash="' +
-          i +
-          '">' +
-          glyph('trash', 15) +
-          '</button></div>',
-      )
-      .join('')
-  for (const b of list.querySelectorAll('[data-draft]'))
-    b.onclick = () => {
-      const id = docs[b.dataset.draft][0]
-      if (id === docId) dialog.close()
-      else {
-        try {
-          load(id)
-        } catch {
-          toast('Draft unavailable. Reopen the library.')
-        }
-      }
-    }
-  for (const b of list.querySelectorAll('[data-trash]'))
-    b.onclick = () => {
-      const [id, doc] = docs[b.dataset.trash]
-      modal(
-        'Delete local copy?',
-        '<p>' +
-          esc(doc.name) +
-          '</p><div class="actions"><button class="outline" id="cancel">Cancel</button><button class="danger" id="confirm">Delete</button></div>',
-      )
-      $('#cancel').onclick = () => startLibrary()
-      $('#confirm').onclick = () => {
-        dialog.close()
-        try {
-          store.remove(id)
-        } catch {
-          return toast('Could not delete this draft.')
-        }
-        if (id === docId) {
-          clearTimeout(saver)
-          unsaved = false
-          startScreen()
-        } else startLibrary()
-      }
-    }
-
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -1017,6 +1009,7 @@ async function readText(f) {
   return f.text()
 }
 function importDialog(input = '') {
+  if (libraryWindow.open) libraryWindow.close()
   modal(
     'Import blueprint',
     '<textarea id="string" aria-label="Blueprint input" spellcheck="false" placeholder="Paste a blueprint, book or JSON"></textarea><div id="error" class="error"></div><div class="actions"><input id="upload" type="file" accept=".txt,.json,.bp" hidden><button id="browse" class="outline">Choose file</button><button id="read" class="primary">Import</button></div>',
@@ -1062,7 +1055,7 @@ window.addEventListener('paste', (e) => {
 })
 window.addEventListener('dragover', (e) => {
   e.preventDefault()
-  if (!dialog.open) $('#drop').hidden = false
+  if (!dialog.open && !libraryWindow.open) $('#drop').hidden = false
 })
 window.addEventListener('dragleave', (e) => {
   if (!e.relatedTarget) $('#drop').hidden = true
@@ -1078,7 +1071,7 @@ window.addEventListener('drop', async (e) => {
       toast(e.message)
     }
 })
-async function copyNow(data) {
+async function copyNow(data, notify = toast) {
   if (loadingPlan || gesture || !data) return
   const book = !!data.blueprint_book
   const encoded = encode(data)
@@ -1091,11 +1084,11 @@ async function copyNow(data) {
       const text = await encoded
       await navigator.clipboard.writeText(text)
     }
-    toast(
+    notify(
       (book ? 'Book copied · ' + pages(data).length + ' pages' : 'Blueprint copied') +
         '. Paste into Import string in Factorio.',
     )
-    flashCopied()
+    if (notify === toast) flashCopied()
   } catch {
     try {
       const text = await encoded
@@ -1107,7 +1100,7 @@ async function copyNow(data) {
       $('#manualCopy').focus()
       $('#manualCopy').select()
     } catch (e) {
-      toast(e.message)
+      notify(e.message)
     }
   }
 }
@@ -1121,23 +1114,24 @@ function flashCopied() {
 $('#quickCopy').onclick = $('#copyAll').onclick = () => copyNow(root)
 $('#copyPage').onclick = () => copyNow({ blueprint: bp })
 let exportRequest = 0
-$('#export').onclick = async () => {
+$('#export').onclick = () => exportDialog(root, toast, bp)
+async function exportDialog(source, notify, currentPage) {
   modal(
     'Export blueprint',
     '<div class="line"><span id="outName" class="truncate"></span>' +
-      btn('pen', 'rename', 'Rename') +
+      (currentPage ? btn('pen', 'rename', 'Rename') : '') +
       '</div>' +
-      (root.blueprint_book
+      (currentPage && source.blueprint_book
         ? '<select id="scope" aria-label="Export scope"><option value="book">Entire book</option><option value="page">Current blueprint</option></select>'
         : '') +
       '<textarea id="out" readonly aria-label="Blueprint string"></textarea><div class="actions"><button class="outline" id="download">Download .txt</button><button class="primary" id="copy">' +
       glyph('copy') +
       ' Copy string</button></div>',
   )
-  $('#rename').onclick = () => naming($('#scope')?.value === 'page')
+  if (currentPage) $('#rename').onclick = () => naming($('#scope')?.value === 'page')
   async function fill() {
     const pageOnly = $('#scope')?.value === 'page'
-    const data = pageOnly ? { blueprint: bp } : root
+    const data = pageOnly ? { blueprint: currentPage } : source
     $('#copy').className = pageOnly ? 'outline' : 'primary'
     const n = data.blueprint_book?.label || data.blueprint?.label || 'Blueprint'
     $('#outName').textContent = n
@@ -1157,7 +1151,7 @@ $('#export').onclick = async () => {
       try {
         await navigator.clipboard.writeText(text)
         dialog.close()
-        toast(data.blueprint_book ? 'Book copied' : 'Blueprint copied')
+        notify(data.blueprint_book ? 'Book copied' : 'Blueprint copied')
       } catch {
         $('#out').select()
         $('#copy').textContent = 'Press Ctrl+C'
@@ -1757,7 +1751,7 @@ $('#bill').onclick = () => {
   paint()
 }
 window.onkeydown = (e) => {
-  if (dialog.open || !root) return
+  if (dialog.open || libraryWindow.open || !root) return
   if (e.target.matches('input,textarea,select')) {
     if (e.key === 'Escape') {
       if (e.target.id === 'query') {
@@ -1853,6 +1847,10 @@ const params = new URLSearchParams(location.search)
 function resume() {
   try {
     store.seed()
+  } catch {
+    // A full profile can still have readable drafts.
+  }
+  try {
     const last = store.get('last')
     if (last && !params.has('plan') && !params.has('goal')) {
       const saved = store.read(last)
@@ -1887,12 +1885,16 @@ async function openLinkedPlan() {
   $('#quickCopy').disabled = true
   try {
     const plan = await example(sample)
-    if (root !== initial || back.length || gesture || dialog.open) return
+    if (root !== initial || back.length || gesture || dialog.open || libraryWindow.open) return
     const start = Number(params.get('page') || 1) - 1
     const serialized = JSON.stringify(plan)
     let match,
       settings = {}
-    for (const entry of store.list()) {
+    let entries = []
+    try {
+      entries = store.list()
+    } catch {}
+    for (const entry of entries) {
       if (entry.name !== (plan.blueprint_book?.label || plan.blueprint?.label)) continue
       try {
         const saved = store.read(entry.id)

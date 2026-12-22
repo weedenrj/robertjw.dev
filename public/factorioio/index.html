@@ -8,7 +8,8 @@
     <meta name="theme-color" content="#313031" />
     <meta name="referrer" content="no-referrer" />
     <link rel="canonical" href="https://www.robertjw.dev/beltprint" />
-    <link rel="stylesheet" href="/factorioio/studio.css?r=9" />
+    <link rel="stylesheet" href="/factorioio/studio.css?r=12" />
+    <link rel="stylesheet" href="/factorioio/library.css?r=12" />
     <link rel="icon" href="/factorioio/mark.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Beltprint" />
@@ -253,11 +254,57 @@
     </main>
     <div class="float" id="notice" role="status" hidden></div>
     <div id="drop" hidden>Drop a blueprint</div>
+    <dialog id="libraryWindow" aria-labelledby="libraryTitle">
+      <div class="line">
+        <h2 id="libraryTitle">Library</h2>
+        <button data-action="close" title="Close library"><i data-icon="close"></i></button>
+      </div>
+      <div class="library-body">
+        <div class="library-list">
+          <div class="library-tools">
+            <label class="search">
+              <i data-icon="search"></i>
+              <input id="librarySearch" type="search" autocomplete="off"
+                placeholder="Search your blueprints" aria-label="Search your blueprints" />
+            </label>
+            <button class="primary" id="libraryNew" title="New" popovertarget="newMenu">
+              <i data-icon="plus"></i>
+            </button>
+            <button data-action="import" title="Import"><i data-icon="import"></i></button>
+          </div>
+          <div id="libraryRows" class="scroll" role="group" tabindex="0" aria-label="Saved blueprints and books" autofocus>
+            <table aria-label="Library">
+              <thead>
+                <tr>
+                  <th scope="col"><button data-sort="name">Name</button></th>
+                  <th scope="col">Output</th>
+                  <th scope="col">Machines</th>
+                  <th scope="col"><button data-sort="time">Edited</button></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div id="libraryEmpty" hidden>
+              <p></p>
+              <button class="outline" data-action="seed">Add the starter book and blueprint</button>
+            </div>
+          </div>
+        </div>
+        <section id="libraryPreview" aria-label="Preview" class="scroll"></section>
+      </div>
+      <div id="libraryStatus" role="status" hidden></div>
+      <div class="menu" id="newMenu" popover>
+        <button data-action="blueprint"><i></i><span>Blueprint<small>One empty floor</small></span></button>
+        <button data-action="book"><i></i><span>Book<small>Several pages copied together</small></span></button>
+        <button data-action="target"><i data-icon="target"></i><span>From a target<small>Pick an item and a rate</small></span></button>
+        <button data-action="import"><i data-icon="import"></i><span>Import<small>Paste a string or choose a file</small></span><kbd>Ctrl V</kbd></button>
+      </div>
+    </dialog>
     <dialog id="dialog" aria-labelledby="dialogTitle">
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?r=10').catch((error) => {
+      import('/factorioio/studio.mjs?r=12').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

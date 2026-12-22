@@ -1,5 +1,11 @@
 import { imageURL, buildingURL } from './inventory.mjs'
 
+export const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  )
+
 // Icons stay on their original host. Share one decoded image between all matching canvas tiles.
 const images = new Map()
 export const armColor = (n) =>

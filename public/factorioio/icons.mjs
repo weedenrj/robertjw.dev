@@ -1,4 +1,5 @@
 const paths = {
+  grip: 'M9 5h.3M15 5h.3M9 12h.3M15 12h.3M9 19h.3M15 19h.3',
   down: 'm6 9 6 6 6-6',
   up: 'm6 15 6-6 6 6',
   left: 'm15 6-6 6 6 6',

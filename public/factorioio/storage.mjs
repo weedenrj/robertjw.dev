@@ -117,9 +117,12 @@ export function write(id, doc, current = false) {
   return { ...entry, id }
 }
 
-export function remove(id) {
+export function remove(id, unsaved = null) {
   const entries = index()
-  const saved = { id, entry: entries[id], data: get(id) }
+  // If the pre-delete flush hit quota, Undo still needs the latest canvas.
+  const saved = unsaved
+    ? { id, entry: { ...describe(unsaved), time: Date.now() }, data: JSON.stringify(unsaved) }
+    : { id, entry: entries[id], data: get(id) }
   delete entries[id]
   const changes = [[id, null], ['index', JSON.stringify(entries)]]
   if (get('last') === id) changes.push(['last', null])

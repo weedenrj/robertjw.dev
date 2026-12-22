@@ -901,7 +901,7 @@ progress::-moz-progress-bar {
   position: relative;
   overflow: hidden;
 }
-canvas {
+#desk canvas {
   display: block;
   position: absolute;
   inset: 0;
@@ -1275,17 +1275,6 @@ textarea {
 #modal p {
   margin: 10px 0;
 }
-.draft {
-  display: flex;
-  align-items: center;
-}
-.draft.current .row {
-  color: var(--hot-hi);
-}
-.trash {
-  padding: 0 9px;
-  color: var(--muted);
-}
 .credits {
   line-height: 1.5;
 }
@@ -1386,9 +1375,6 @@ textarea {
 }
 #startError {
   text-align: center;
-}
-#modal #startFiles {
-  max-height: min(60dvh, 530px);
 }
 
 /* Wide screens: the factory fills the window and the windows float over it. */
