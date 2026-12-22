@@ -86,6 +86,7 @@ const { view, paint, invalidate } = renderer(canvas, getScene)
 let timer,
   saver,
   library = [
+    'Science-four',
     'Research-165',
     'Plastic-max',
     'Coal-west',
@@ -522,6 +523,7 @@ function shelf(list) {
   }
   const docs = Object.entries(index).sort((a, b) => b[1].time - a[1].time)
   const aliases = {
+    'Science-four': 'Twin science · 90/min each',
     'Research-165': 'Research · 165 labs',
     'Plastic-max': 'Plastic · Three wells',
     'Coal-west': 'Coal · Two west exits',

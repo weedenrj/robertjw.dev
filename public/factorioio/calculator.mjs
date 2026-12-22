@@ -92,7 +92,10 @@ export function showRates({
   const twins = root.blueprint_book?.blueprints?.some(
     (p) => p.blueprint?.label === 'PAIR | green to red',
   )
-  const key = twins ? 'pair' : 'page' + page
+  const four =
+    root.blueprint_book?.blueprints?.length === 3 &&
+    root.blueprint_book.blueprints.some((p) => p.blueprint?.label === 'Site | Twin science')
+  const key = four ? 'four' : twins ? 'pair' : 'page' + page
   const prefs = (preferences[key] ??= {})
   const model = production(root, bp, prefs)
   const rerender = () =>
@@ -116,13 +119,26 @@ export function showRates({
       : mine
         ? 'Match the yellow tile to the bottom center of the top-left drill. Power the pole below the west exit.'
         : bp.description
-  const selector = model.switchOil
-    ? '<div class="rate-switch"><button id="plastic" aria-pressed="' +
-      !crude +
-      '">Plastic</button><button id="crude" aria-pressed="' +
-      !!crude +
-      '">Crude oil</button></div>'
-    : ''
+  const selector = four
+    ? '<div class="rate-switch">' +
+      [
+        ['bus', 'Bus'],
+        ['basic', 'Basic oil'],
+        ['cracking', 'Cracking'],
+      ]
+        .map(
+          ([mode, name]) =>
+            `<button data-oil="${mode}" aria-pressed="${mode === model.mode}">${name}</button>`,
+        )
+        .join('') +
+      '</div>'
+    : model.switchOil
+      ? '<div class="rate-switch"><button id="plastic" aria-pressed="' +
+        !crude +
+        '">Plastic</button><button id="crude" aria-pressed="' +
+        !!crude +
+        '">Crude oil</button></div>'
+      : ''
   const supportsField = model.switchOil && crude
   panel.innerHTML =
     '<div class="rate-title">' +
@@ -132,6 +148,8 @@ export function showRates({
     '</b></div>' +
     (scope ? '<div class="rate-scope">' + scope + ' combined</div>' : '') +
     '<output id="result" aria-live="polite"></output><div id="rateDetails"></div>' +
+    (four && description ? '<p id="hookup"></p>' : '') +
+    (four ? book : '') +
     '<h3>' +
     (research ? 'Research' : model.drills != null ? 'Mining' : 'Inputs per second') +
     '</h3>' +
@@ -153,7 +171,11 @@ export function showRates({
     '<div class="presets">' +
     (supportsField ? '<button id="field">37.8 crude/s</button>' : '') +
     '<button id="resetRate">' +
-    (research || model.key === 'plastic' || model.key === 'oil' || model.drills != null
+    (research ||
+    (four && model.mode !== 'bus') ||
+    model.key === 'plastic' ||
+    model.key === 'oil' ||
+    model.drills != null
       ? 'Reset'
       : 'Full supply') +
     '</button></div>' +
@@ -163,9 +185,9 @@ export function showRates({
         (preferences.patch !== false) +
         '">Estimated patch</button>'
       : '') +
-    (description ? '<h3>Hookup</h3><p id="hookup"></p>' : '') +
+    (!four && description ? '<h3>Hookup</h3><p id="hookup"></p>' : '') +
     (twins ? '<div id="perSide"></div>' : '') +
-    book
+    (four ? '' : book)
   if (description) el('#hookup').textContent = description
   if (book) el('#copyBook').onclick = copyBook
   if (mine)
@@ -175,7 +197,18 @@ export function showRates({
       togglePatch()
       save()
     }
+  for (const option of panel.querySelectorAll('[data-oil]')) {
+    option.onclick = () => {
+      prefs.oilMode = option.dataset.oil
+      rerender()
+      save()
+    }
+  }
   const notes = {
+    four:
+      model.mode === 'bus'
+        ? 'One set uses all four colors. Allow 16 MW for both buildings.'
+        : 'Oil estimate for red chips and sulfur. Assumes all gas goes to science.',
     research: '',
     plastic: 'Basic oil. All gas goes to plastic.',
     mine:
@@ -211,7 +244,7 @@ export function showRates({
       '<strong>' +
       fmt(rate * 60) +
       '</strong><span> / min' +
-      (research ? ' each' : '') +
+      (research || four ? ' each' : '') +
       '</span><div>' +
       fmt(rate) +
       '/s &nbsp; · &nbsp; ' +

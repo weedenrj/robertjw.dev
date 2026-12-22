@@ -400,3 +400,100 @@ test('three-well plastic uses no sulfur or water and caps at two basic refinerie
   assert.equal(evaluate(p, [40, 1]).rate, 1.8)
   assert.equal(evaluate(p, [40, 0.5]).rate, 1)
 })
+
+test('twin science fits Factory 2 ports and arms connect machines to the correct tiles', async () => {
+  const [a, b, site] = pages(await read('Science-four.txt'))
+  assert.deepEqual(
+    [a, b, site].map((p) => ports(p).length),
+    [8, 9, 10],
+  )
+  assert.deepEqual(
+    ports(site)
+      .filter((p) => p.output)
+      .map((p) => p.id),
+    [
+      ['military-science-pack', 'chemical-science-pack'],
+      ['automation-science-pack', 'logistic-science-pack'],
+    ],
+  )
+  const grid = verifyTiles(site)
+  for (const [p, cy] of [
+    [a, 20],
+    [b, 0],
+  ]) {
+    const inside = verifyTiles(p)
+    assert.equal(grid.hit({ x: 0, y: cy })?.name, 'factory-2')
+    const slots = new Map([
+      [4, -4.5],
+      [9, -3.5],
+      [14, -2.5],
+      [31, 2.5],
+      [36, 3.5],
+      [41, 4.5],
+    ])
+    for (const e of p.entities) {
+      const { x, y, w, h } = rect(e)
+      if (x < 0 || y < 0 || x + w > 46 || y + h > 46) {
+        assert.equal(e.name, 'fast-transport-belt')
+        const pos =
+          x === -1 || x === 46
+            ? { x: x === -1 ? -6.5 : 6.5, y: cy + slots.get(y) }
+            : { x: slots.get(x), y: cy + (y === -1 ? -6.5 : 6.5) }
+        const outside = grid.hit(pos)
+        assert.equal(outside?.name, 'fast-transport-belt')
+        assert.equal(outside.direction, e.direction)
+      }
+      if (!e.name.endsWith('inserter')) continue
+      const [dx, dy] = [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ][(e.direction || 0) / 4]
+      const reach = e.name === 'fast-inserter' ? 1 : 2
+      const ends = [-reach, reach].map(
+        (k) => inside.hit({ x: x + 0.5 + k * dx, y: y + 0.5 + k * dy })?.name,
+      )
+      assert.ok(ends.includes('assembling-machine-2'))
+      assert.ok(
+        ends.every((n) => n === 'assembling-machine-2' || n === 'fast-transport-belt'),
+        x + ',' + y,
+      )
+    }
+  }
+})
+test('four-pack rate includes internal engines, both oil paths and the 2.1 piercing recipe', async () => {
+  const root = await read('Science-four.txt')
+  for (const p of pages(root)) {
+    const plan = production(root, p)
+    assert.deepEqual(
+      plan.fields.map(([, v]) => v),
+      [1.875, 2.25, 22.5, 7.5, 7.5, 2.25, 0.75, 1.5],
+    )
+    assert.equal(evaluate(plan).rate * 60, 90)
+    assert.equal(evaluate(plan, [1]).rate * 60, 48)
+    assert.equal(evaluate(plan, [undefined, undefined, 15]).rate * 60, 60)
+    for (const [oilMode, target] of [
+      ['basic', 27.216],
+      ['cracking', 58.968],
+    ]) {
+      const oil = production(root, p, { oilMode })
+      assert.ok(Math.abs(evaluate(oil).rate * 60 - target) < 1e-7)
+      assert.equal(evaluate(oil).limit, 'Crude oil')
+      const v = oil.fields.map(([, n]) => n)
+      v[8] = 0
+      assert.equal(evaluate(oil, v).rate, 0)
+    }
+  }
+  const [a, b] = pages(root)
+  a.entities.splice(
+    a.entities.findIndex((e) => e.recipe === 'engine-unit'),
+    1,
+  )
+  assert.equal(evaluate(production(root, b)).rate * 60, 85.5)
+  b.entities.splice(
+    b.entities.findIndex((e) => e.recipe === 'piercing-rounds-magazine'),
+    1,
+  )
+  assert.equal(evaluate(production(root, a)).rate * 60, 60)
+})

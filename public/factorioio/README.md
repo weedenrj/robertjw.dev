@@ -14,6 +14,14 @@ Rates use base recipes without modules or beacons. They assume full power and wo
 
 ## Workshop
 
+[Twin science · 90/min each](https://robertjw.dev/factorioio?plan=Science-four&page=3) uses two Factory 2 buildings. Place page 3 outside, page 1 in the lower building (A) and page 2 in the upper building (B). Keep north up. A makes red and green packs and belts engines to B for blue science. B also makes military packs. Send the upper output to lab W5 and the lower to W6.
+
+Feed the west belts from top to bottom with 1.875 steel, 2.25 copper, 22.5 iron, 7.5 coal, 7.5 stone bricks, 2.25 red chips, 0.75 sulfur and 1.5 green chips per second. Use both lanes for iron. Smelt steel separately. At base speed, 15 steel furnaces consume another 9.375 iron/s to supply the two floors.
+
+I/O shows the matched rate for all four colors. **Bus** uses delivered materials. **Basic oil** and **Cracking** also limit blue by crude available for plastic and sulfur. One blue pack costs 37.5 petroleum gas upstream. Cracking assumes advanced processing with all heavy and light oil converted to gas. Other colors can continue when blue slows down.
+
+An isolated Factorio 2.1.28 test with Factorissimo 3.12.5 and fully supplied belts averaged 90 red, 90 green, 89.6 blue and 90 military packs/min over the last ten minutes of a 20-minute run. The pair averaged 15.86 MW, excluding upstream production and labs.
+
 [Research · 165 labs](https://robertjw.dev/factorioio?plan=Research-165) fills a 46 × 46 Factory 2 floor. Align the two belt ends with the bottom two west ports. Feed blue and military science on separate lanes at W5. Feed green and red on separate lanes at W6. Supply power outside. The labs alone draw 9.9 MW at full load. In a Factorio 2.1.28 and Factorissimo 3.12.5 test, the warmed-up floor reached 330 of each required pack/min on 30-second units with full supply and no lab speed upgrades. I/O estimates one of each required pack per unit. Enter the supply of the slowest pack the technology uses.
 
 [Plastic · Three wells](https://robertjw.dev/factorioio?plan=Plastic-max) sends all the gas from two basic refineries to plastic. Adjust crude and coal in I/O. At 37.8 crude/s the recipe limit is 102.06 bars/min.

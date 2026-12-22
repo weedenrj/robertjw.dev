@@ -164,7 +164,7 @@ export async function decode(text) {
 export function ports(bp) {
   const b = bounds(bp),
     labels = []
-  const add = (x, y, id, side = 'left', output = false, scale = 1) => {
+  const add = (x, y, id, side = 'left', output = false, scale = 1, offsetY = 0) => {
     const px = b.x + x,
       py = b.y + y
     if (
@@ -176,7 +176,7 @@ export function ports(bp) {
     const offset =
       side === 'left' ? [-1, 0] : side === 'right' ? [1, 0] : side === 'top' ? [0, -1] : [0, 1]
     const [dx, dy] = offset
-    labels.push({ x: px + dx * 1.36, y: py + dy * 1.36, id, dx, dy, output, scale })
+    labels.push({ x: px + dx * 1.36, y: py + dy * 1.36 + offsetY, id, dx, dy, output, scale })
   }
   if (bp.label?.startsWith('Coal | West |') && b.w === 35 && b.h === 33) {
     if (bp.label.includes('Two')) add(0.5, 15.5, 'coal', 'left', true, 0.77)
@@ -213,6 +213,44 @@ export function ports(bp) {
     add(17.5, 14.5, 'coal', 'right')
     add(0.5, 17.5, 'sulfur', 'left', true)
     add(0.5, 19.5, 'plastic-bar', 'left', true)
+  }
+  if (bp.label === 'A | Red + green' && b.w === 48 && b.h === 46) {
+    const feed = [
+      'iron-plate',
+      'steel-plate',
+      'iron-plate',
+      'electronic-circuit',
+      'copper-plate',
+      'iron-plate',
+    ]
+    ;[5.5, 10.5, 15.5, 32.5, 37.5, 42.5].forEach((y, i) => add(0.5, y, feed[i]))
+    add(42.5, 0.5, 'engine-unit', 'top', true)
+    add(47.5, 32.5, ['automation-science-pack', 'logistic-science-pack'], 'right', true)
+  }
+  if (bp.label === 'B | Blue + military' && b.w === 48 && b.h === 48) {
+    const feed = ['iron-plate', 'coal', 'stone-brick', 'advanced-circuit', 'sulfur']
+    ;[5.5, 10.5, 15.5, 32.5, 37.5].forEach((y, i) => add(0.5, y, feed[i]))
+    add(37.5, 0.5, 'copper-plate', 'top')
+    add(42.5, 0.5, 'steel-plate', 'top')
+    add(42.5, 47.5, 'engine-unit', 'bottom')
+    add(47.5, 32.5, ['military-science-pack', 'chemical-science-pack'], 'right', true)
+  }
+  if (bp.label === 'Site | Twin science' && b.w === 43 && b.h === 39) {
+    const feed = [
+      'steel-plate',
+      'copper-plate',
+      'iron-plate',
+      'coal',
+      'stone-brick',
+      'advanced-circuit',
+      'sulfur',
+      'electronic-circuit',
+    ]
+    ;[0.5, 4.5, 8.5, 9.5, 10.5, 15.5, 16.5, 35.5].forEach((y, i) =>
+      add(0.5, y, feed[i], 'left', false, 0.77),
+    )
+    add(42.5, 24.5, ['military-science-pack', 'chemical-science-pack'], 'right', true, 0.87, -0.62)
+    add(42.5, 25.5, ['automation-science-pack', 'logistic-science-pack'], 'right', true, 0.87, 0.62)
   }
   if (bp.label === 'Research | 165 labs' && b.w === 47 && b.h === 46) {
     add(0.5, 36.5, ['chemical-science-pack', 'military-science-pack'])

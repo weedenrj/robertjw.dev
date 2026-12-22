@@ -124,6 +124,49 @@ export function production(root, bp, settings = {}) {
       },
     }
   }
+  if (book.length === 3 && book.some((p) => p.label === 'Site | Twin science')) {
+    // One matched set is one of each color. The engine belt is internal.
+    const all = machines(book)
+    const cap = min(
+      all('automation-science-pack') / 5,
+      all('logistic-science-pack') / 6,
+      all(blue) / 12,
+      all('military-science-pack') / 5,
+      all('engine-unit') / 10,
+      all('pipe'),
+      all('iron-gear-wheel') / 1.75,
+      all('inserter') * 2,
+      all('transport-belt') * 4,
+      all('grenade') / 4,
+      all('stone-wall') * 2,
+      all('firearm-magazine') * 2,
+      all('piercing-rounds-magazine') / 1.5,
+      30 / 15, // one red belt of iron
+    )
+    const inputs = [
+      field('Steel plates', 1.25),
+      field('Copper plates', 1.5),
+      field('Iron plates', 15),
+      field('Coal', 5),
+      field('Stone bricks', 5),
+      field('Red chips', 1.5),
+      field('Sulfur', 0.5),
+      field('Green chips', 1),
+    ]
+    const mode = ['basic', 'cracking'].includes(settings.oilMode) ? settings.oilMode : 'bus'
+    // 3 plastic and half a sulfur per blue cost 37.5 petroleum in total.
+    const crude = 37.5 / (mode === 'basic' ? 0.45 : 0.975)
+    if (mode !== 'bus') inputs.push(field('Crude oil', crude))
+    const plan = model('four', 'Four science packs', blue, cap, inputs, {
+      mode,
+      details: (r) => [
+        ['Balanced total', r * 240, '/min'],
+        ...(mode === 'bus' ? [] : [['Crude for full speed', cap * crude, '/s']]),
+      ],
+    })
+    if (mode !== 'bus') plan.fields.at(-1)[1] = 37.8
+    return plan
+  }
   if (m(blue) || sciencePair) {
     const cap = min(m(blue) / 12, m('engine-unit') / 10, m('iron-gear-wheel') * 2, m('pipe'))
     const metals = [field('Iron plates', 4), field('Steel plates', 1)]
