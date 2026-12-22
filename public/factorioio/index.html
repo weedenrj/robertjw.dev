@@ -32,17 +32,21 @@
           <i data-icon="import"></i>
           <span>Import</span>
         </button>
-        <button class="primary" id="export" title="Copy or save blueprint">
+        <button class="outline" id="export" title="Export options">
           <i data-icon="export"></i>
           <span>Export</span>
+        </button>
+        <button class="primary" id="quickCopy" title="Copy current blueprint" disabled>
+          <i data-icon="copy"></i><span>Copy blueprint</span>
         </button>
       </div>
     </header>
     <main>
       <aside id="sidebar">
         <div class="tabs">
-          <button id="parts" class="active"><i data-icon="blocks"></i>Parts</button>
-          <button id="library"><i data-icon="book"></i>Library</button>
+          <button id="parts" class="active">Parts</button>
+          <button id="library">Library</button>
+          <button id="rates">Rates</button>
         </div>
         <div id="palette">
           <label class="search">
@@ -62,6 +66,7 @@
           <button id="new" class="outline"><i data-icon="plus"></i>New blueprint</button>
           <div class="scroll" id="files"></div>
         </div>
+        <div id="calculator" class="scroll" hidden></div>
         <footer>
           <a href="/" title="RJW home"> robertjw.dev </a>
           <a

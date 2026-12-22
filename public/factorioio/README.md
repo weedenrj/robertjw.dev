@@ -1,10 +1,12 @@
 # Factorio IO
 
-[Open the editor](https://robertjw.dev/factorioio) · [Oil starter](https://robertjw.dev/factorioio?plan=First-oil) · [Twin factories](https://robertjw.dev/factorioio?plan=Twin-factories&page=3)
+[Open the editor](https://robertjw.dev/factorioio) · [Westbound coal](https://robertjw.dev/factorioio?plan=Coal-west) · [Oil starter](https://robertjw.dev/factorioio?plan=First-oil) · [Twin factories](https://robertjw.dev/factorioio?plan=Twin-factories&page=3)
 
 A free, unofficial tile editor for Factorio 2.x blueprints and books. Pick a part, drag to place it, and press R to rotate. Double-click a machine to set its recipe. Use F to fit the layout and ? for shortcuts.
 
-Import a string, drop a text file, or open a sample in Library. Export the current page or the entire book. Some samples use Factorissimo 3. Specialized or unknown entities can have generic graphics and approximate footprints. Check connections, power and throughput in the game.
+Import a string, drop a text file, or open a sample in Library. **Copy blueprint** puts the current page on your clipboard for the Import string dialog in Factorio. **Rates** shows workshop estimates, adjustable inputs, hookups and **Copy entire book** for multi-page designs. Some samples use Factorissimo 3. Specialized or unknown entities can have generic graphics and approximate footprints. Check connections, power and throughput in the game.
+
+Rates use base recipes without modules or beacons. They assume full power and working logistics. The two coal exits share one red belt with a combined limit of 30/s. The patch outline is an estimate. The oil calculator gives sulfur priority when water is supplied. Twin factory rates cover both floors together. Switching to crude estimates an external supply using basic processing.
 
 ## Privacy
 

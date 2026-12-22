@@ -15,6 +15,52 @@ function beltTurn(x, y, q, belts) {
   return feeds(left) ? 1 : -1
 }
 
+// Approximate west/east tile limits for each row of the coal example.
+const seam = [
+  [2, 11],
+  [0, 11],
+  [-2, 11],
+  [-4, 11],
+  [-4, 11],
+  [-4, 12],
+  [-4, 16],
+  [-4, 17],
+  [-5, 18],
+  [-5, 19],
+  [-6, 19],
+  [-6, 19],
+  [-6, 19],
+  [-6, 19],
+  [-6, 19],
+  [-6, 19],
+  [-5, 19],
+  [-5, 21],
+  [-5, 21],
+  [-5, 21],
+  [-5, 20],
+  [-5, 20],
+  [-5, 18],
+  [-5, 15],
+  [-5, 14],
+  [-3, 14],
+  [6, 14],
+  [7, 13],
+  [10, 12],
+]
+function coalOutline() {
+  const path = new Path2D()
+  for (let i = 0; i < seam.length; i++) {
+    path.lineTo(seam[i][0], i - 1)
+    path.lineTo(seam[i][0], i)
+  }
+  for (let i = seam.length - 1; i >= 0; i--) {
+    path.lineTo(seam[i][1] + 1, i)
+    path.lineTo(seam[i][1] + 1, i - 1)
+  }
+  path.closePath()
+  return path
+}
+
 export function renderer(canvas, getScene) {
   const base = document.querySelector('#surface')
   const scene = base.getContext('2d', { alpha: false }),
@@ -29,6 +75,7 @@ export function renderer(canvas, getScene) {
   function invalidate() {
     revision++
   }
+  const outline = coalOutline()
   const view = { x: 0, y: 0, scale: 36, w: 0, h: 0, grid: true, alt: true }
 
   let pending = false
@@ -191,6 +238,10 @@ export function renderer(canvas, getScene) {
       )
       ctx.restore()
     } else ctx.drawImage(artwork(n), x - w / 2, y - h / 2, w, h)
+    if (n === 'electric-mining-drill') {
+      const [dx, dy] = points[q]
+      arrow(x + dx * 1.21, y + dy * 1.21, d, '#ffcc65', 0.37)
+    }
     if (view.alt && e.recipe && view.scale * r > 9) {
       const size = Math.min(1.74, r * 0.57)
       box(x - size / 2, y - size / 2, size, size, 0.16, '#111b27', '#080f18', 0.06)
@@ -225,7 +276,7 @@ export function renderer(canvas, getScene) {
       ctx.restore()
     }
   }
-  function draw({ bp, selected, preview, invalid, hover, filter, drag, marquee, annotations }) {
+  function draw({ bp, selected, preview, invalid, hover, filter, drag, marquee, annotations, patch }) {
     if (!bp) return
     const { scale: s, x: cx, y: cy, w, h } = view
     const pr = Math.min(2, devicePixelRatio || 1)
@@ -235,7 +286,7 @@ export function renderer(canvas, getScene) {
     }
     const X = w / 2 - cx * s,
       Y = h / 2 - cy * s
-    const key = [revision, pr, s, cx, cy, w, h, view.grid, view.alt].join('/')
+    const key = [revision, pr, s, cx, cy, w, h, view.grid, view.alt, patch].join('/')
     // Hover, marquee and placement previews never rebuild the full scene.
     if (key !== previous || prevDrag !== drag || prevFilter !== filter) {
       previous = key
@@ -266,6 +317,10 @@ export function renderer(canvas, getScene) {
       ctx.translate(X, Y)
       ctx.scale(s, s)
       ctx.imageSmoothingQuality = 'high'
+      if (patch) {
+        ctx.fillStyle = '#8ed6ff20'
+        ctx.fill(outline)
+      }
       const ents = bp.entities || [],
         byID = new Map()
       occupied = new Set()
@@ -313,6 +368,15 @@ export function renderer(canvas, getScene) {
         ctx.lineWidth = Math.max(0.032, 0.7 / s)
         ctx.strokeStyle = p === 5 || q === 5 ? '#dc9150a6' : p === 1 ? '#ff625c' : '#55cf82'
         ctx.stroke()
+      }
+      if (patch) {
+        ctx.save()
+        ctx.strokeStyle = '#94dbff'
+        ctx.lineWidth = 1.5 / s
+        ctx.setLineDash([0.32, 0.16])
+        ctx.stroke(outline)
+        ctx.restore()
+        box(0.02, 0.02, 0.96, 0.96, 0.12, '#ffdd3622', '#ffdf48', 2 / s)
       }
       if (view.alt && annotations) {
         for (const { x, y, id, dx, dy, output, scale } of annotations) {

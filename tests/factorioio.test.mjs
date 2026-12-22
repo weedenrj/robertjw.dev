@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { bounds, decode, encode, pages, ports, rect, starter } from '../public/factorioio/core.mjs'
 
+import { production, evaluate } from '../public/factorioio/rates.mjs'
+
 const library = new URL('../public/factorioio/blueprints/', import.meta.url)
 const read = async (name) => decode(await readFile(new URL(name, library), 'utf8'))
 
@@ -82,4 +84,61 @@ test('nested books, Unicode and unknown properties round trip', async () => {
   assert.deepEqual(await decode(await encode(root)), root)
   await assert.rejects(decode('{"blueprint":true}'))
   await assert.rejects(decode('{"blueprint_book":{"blueprints":"oops"}}'))
+})
+
+test('both coal layouts send 60 drills west and share a single belt ceiling', async () => {
+  for (const [file, exits] of [
+    ['Coal-west.txt', 2],
+    ['Coal-west-single.txt', 1],
+  ]) {
+    const root = await read(file)
+    const bp = root.blueprint
+    const outputs = ports(bp)
+    assert.equal(outputs.length, exits)
+    assert.ok(outputs.every((p) => p.output && p.dx === -1 && p.id === 'coal'))
+    const mine = production(root, bp)
+    assert.equal(mine.drills, 60)
+    assert.equal(evaluate(mine).rate, 30)
+    assert.equal(evaluate(mine).details[2][1], 30 / exits)
+    assert.equal(evaluate(mine, [40, 10]).rate, 22)
+    assert.equal(evaluate(mine, [60, 100]).limit, 'Red belt')
+    assert.equal(evaluate(mine, [60, 100]).rate, 30)
+    bp.entities.splice(
+      bp.entities.findIndex((e) => e.name === 'electric-mining-drill'),
+      1,
+    )
+    assert.equal(evaluate(production(root, bp), [60, 0]).rate, 29.5)
+  }
+})
+
+test('twin factory pages share one calculation and respect material limits', async () => {
+  const book = await read('Twin-factories.txt')
+  for (const bp of pages(book)) {
+    const m = production(book, bp)
+    assert.deepEqual(
+      m.fields.map((f) => f[1]),
+      [70, 28, 28],
+    )
+    assert.equal(evaluate(m).rate * 60, 840)
+    assert.equal(evaluate(m, [50, 28, 28]).rate, 10)
+    assert.equal(evaluate(m, [70, 28, 0]).limit, 'Plastic bars')
+    const fromOil = production(book, bp, { crude: true })
+    assert.ok(Math.abs(evaluate(fromOil, [70, 28, 37.8]).rate * 60 - 51.03) < 1e-6)
+  }
+})
+
+test('workshop recipe limits cover oil, the circuit starter and every Nauvis page', async () => {
+  const green = starter()
+  assert.equal(evaluate(production(green, green.blueprint)).rate * 60, 360)
+  const root = await read('First-oil.txt')
+  const oil = production(root, root.blueprint)
+  assert.ok(Math.abs(evaluate(oil).rate * 60 - 102.06) < 1e-6)
+  assert.equal(evaluate(oil, [40, 1, 15]).rate, 0.3)
+  const book = await read('Nauvis-book.txt')
+  const plans = pages(book).map((p) => production(book, p))
+  assert.deepEqual(
+    plans.map((m) => evaluate(m).rate * 60),
+    [45, 90, 90, 45, 22.5, 22.5, 225],
+  )
+  assert.equal(plans[5].fields.find(([i]) => i === 'Crude oil')[1], 31.25)
 })

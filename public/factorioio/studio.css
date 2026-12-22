@@ -824,3 +824,152 @@ footer a:hover {
     pointer-events: none;
   }
 }
+.tabs button {
+  font-size: 13px;
+  padding: 0 4px;
+}
+header .actions {
+  flex-shrink: 0;
+  gap: 7px;
+}
+header .actions button {
+  padding: 0 13px;
+}
+#calculator {
+  flex: 1;
+  margin-top: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+#calculator p {
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 9px 0 14px;
+  overflow-wrap: anywhere;
+}
+#calculator .wide {
+  width: 100%;
+  font-size: 13px;
+  color: var(--ink);
+}
+#calculator .wide[aria-pressed='true'] {
+  background: #1b3341;
+  color: #a3dcff;
+  border-color: #356680;
+}
+.rate-title,
+.rate-row,
+.feed,
+.rate-switch,
+.presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.rate-title {
+  justify-content: flex-start;
+  font-size: 15px;
+  color: var(--ink);
+}
+.rate-scope {
+  margin-top: 4px;
+  font-size: 12px;
+}
+#result {
+  display: block;
+  margin: 11px 0;
+  background: #10151b;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 12px 11px;
+}
+#result strong {
+  color: var(--gold);
+  font: 650 26px/1.25 var(--mono);
+}
+#result div {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #c4cedc;
+}
+.rate-row {
+  min-height: 26px;
+}
+.rate-row b {
+  font: 13px var(--mono);
+  color: var(--ink);
+}
+.feed {
+  margin: 7px 0;
+  color: #ccd5e0;
+}
+.feed input {
+  width: 42%;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid #3a4350;
+  background: #10161c;
+  color: var(--ink);
+  font: 13px var(--mono);
+  text-align: right;
+  padding: 0 5px;
+}
+.rate-switch {
+  padding: 3px;
+  border-radius: 6px;
+  background: #10151b;
+  margin-bottom: 9px;
+}
+.rate-switch button,
+.presets button {
+  font-size: 12px;
+  flex: 1;
+  padding: 0 4px;
+  height: 28px;
+}
+.rate-switch [aria-pressed='true'] {
+  color: var(--ink);
+  background: #353e4b;
+}
+.presets button {
+  background: #262e37;
+  color: #ffca81;
+}
+#calculator h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 13px;
+}
+@media (max-width: 1180px) {
+  header .actions button {
+    padding: 0 10px;
+  }
+  #saved:not([data-state='error']) {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  #create {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  header .actions button {
+    padding: 0;
+  }
+  header .actions {
+    gap: 4px;
+  }
+  header .actions #quickCopy {
+    width: auto;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  #quickCopy::after {
+    content: 'Copy';
+  }
+  .tabs button {
+    height: 44px;
+  }
+}

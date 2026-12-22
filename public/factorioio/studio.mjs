@@ -16,6 +16,8 @@ import {
   ports,
   spatialIndex,
 } from './core.mjs'
+import { showRates } from './calculator.mjs'
+import { isMine } from './rates.mjs'
 import { renderer } from './render.mjs'
 import { imageURL } from './art.mjs'
 import { glyph } from './icons.mjs'
@@ -71,7 +73,9 @@ const recipes = [
     ...names.filter((n) => !n.startsWith('factory-')),
   ]),
 ]
-let grid
+let grid,
+  preferences = {},
+  loadingPlan = false
 const { view, paint, invalidate } = renderer(canvas, () => ({
   bp,
   selected: selection,
@@ -82,12 +86,19 @@ const { view, paint, invalidate } = renderer(canvas, () => ({
   drag: gesture?.done ? gesture.move : null,
   marquee,
   annotations,
+  patch: isMine(bp) && preferences.patch !== false,
 }))
 let timer,
   saver,
-  library = ['Twin-factories', 'First-oil', 'Nauvis-book', 'Red-chips-45', 'Red-chips-medium'].map(
-    (name) => ({ name }),
-  ),
+  library = [
+    'Coal-west',
+    'Coal-west-single',
+    'Twin-factories',
+    'First-oil',
+    'Nauvis-book',
+    'Red-chips-45',
+    'Red-chips-medium',
+  ].map((name) => ({ name })),
   index = {}
 function toast(text) {
   clearTimeout(timer)
@@ -101,7 +112,7 @@ function save() {
   clearTimeout(saver)
   if (!root) return false
   try {
-    const data = JSON.stringify({ root, page })
+    const data = JSON.stringify({ root, page, preferences })
     const entries = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
     entries[docId] = { name: nameOf(), time: Date.now(), book: !!root.blueprint_book }
     localStorage.setItem(storage + docId, data)
@@ -160,7 +171,9 @@ function update() {
   $('#book').hidden = !root.blueprint_book
   $('#page').textContent = page + 1 + ' / ' + pages(root).length + '  ·  ' + (bp.label || 'Untitled')
   $('#export').disabled = !(bp.entities?.length || bp.tiles?.length || root.blueprint_book)
-  document.title = nameOf() + ' · Blueprint Studio'
+  $('#quickCopy').disabled = loadingPlan || !(bp.entities?.length || bp.tiles?.length)
+  document.title = nameOf() + ' · Factorio IO'
+  if (!$('#calculator').hidden) rates()
   annotations = ports(bp)
   inspect()
   paint()
@@ -221,13 +234,15 @@ function zoom(scale, x = view.w / 2, y = view.h / 2) {
   zoomLabel()
   paint()
 }
-function openDoc(doc, id = crypto.randomUUID(), i = 0) {
+function openDoc(doc, id = crypto.randomUUID(), i = 0, settings = {}, workshop = false) {
   if (root && unsaved && !save() && !confirm('Your changes could not be saved. Discard this draft?'))
     return false
   docId = id
+  preferences = settings
   root = doc
   switchPage(i)
-  sidebar('parts')
+  sidebar(workshop ? 'rates' : 'parts')
+  $('#sidebar').classList.remove('open')
   save()
   return true
 }
@@ -246,7 +261,7 @@ function switchPage(i) {
 function load(id) {
   const data = JSON.parse(localStorage.getItem(storage + id))
   if (!data) throw Error('Draft missing')
-  openDoc(data.root, id, data.page)
+  openDoc(data.root, id, data.page, data.preferences || {})
 }
 function mode(next, source = null) {
   tool = next
@@ -267,22 +282,38 @@ function hint() {
   $('#hint').textContent =
     label(brush.name) + (brush.type ? ' · ' + brush.type : '') + '   /   R rotate  ·  Esc finish'
 }
+function rates() {
+  showRates({
+    root,
+    bp,
+    page,
+    preferences,
+    save: dirty,
+    copyBook: () => copyNow(true),
+    togglePatch: paint,
+  })
+}
 function sidebar(id) {
-  $('#parts').classList.toggle('active', id === 'parts')
-  $('#library').classList.toggle('active', id === 'library')
-  $('#palette').hidden = id !== 'parts'
-  $('#shelf').hidden = id === 'parts'
-  $('#sidebar').classList.toggle('open', id === 'library')
-  if (id === 'library') {
-    shelf()
+  for (const [tab, panel] of [
+    ['parts', 'palette'],
+    ['library', 'shelf'],
+    ['rates', 'calculator'],
+  ]) {
+    $('#' + tab).classList.toggle('active', id === tab)
+    $('#' + tab).setAttribute('aria-pressed', String(id === tab))
+    $('#' + panel).hidden = id !== tab
   }
+  $('#sidebar').classList.toggle('open', id === 'library')
+  if (id === 'library') shelf()
+  if (id === 'rates') rates()
 }
 $('#mobile').onclick = () => $('#sidebar').classList.toggle('open')
-$('#parts').onclick = () => {
-  sidebar('parts')
-  $('#sidebar').classList.add('open')
-}
-$('#library').onclick = $('#file').onclick = () => sidebar($('#shelf').hidden ? 'library' : 'parts')
+for (const id of ['parts', 'rates', 'library'])
+  $('#' + id).onclick = () => {
+    sidebar(id)
+    $('#sidebar').classList.add('open')
+  }
+$('#file').onclick = () => sidebar($('#shelf').hidden ? 'library' : 'parts')
 function palette() {
   const query = $('#query')
     .value.toLowerCase()
@@ -370,6 +401,7 @@ function row(item, text, sub = '', extra = '') {
   )
 }
 async function example(sample) {
+  if (sample.name === 'Green-circuits') return starter()
   const response = await fetch(new URL('./blueprints/' + sample.name + '.txt', import.meta.url))
   if (!response.ok) throw Error('Blueprint unavailable')
   return decode(await response.text())
@@ -382,6 +414,8 @@ function shelf() {
   }
   const docs = Object.entries(index).sort((a, b) => b[1].time - a[1].time)
   const aliases = {
+    'Coal-west': 'Coal · Two west exits',
+    'Coal-west-single': 'Coal · One west exit',
     'Twin-factories': 'Twin factories',
     'First-oil': 'First oil',
     'Red-chips-45': 'Red circuits · 45/min',
@@ -411,11 +445,13 @@ function shelf() {
     library
       .map(({ name }, i) =>
         row(
-          name === 'First-oil'
-            ? 'plastic-bar'
-            : name.includes('Red-chips')
-              ? 'advanced-circuit'
-              : '@book',
+          name.startsWith('Coal-')
+            ? 'coal'
+            : name === 'First-oil'
+              ? 'plastic-bar'
+              : name.includes('Red-chips')
+                ? 'advanced-circuit'
+                : '@book',
           aliases[name] || name,
           '',
           'data-example="' + i + '"',
@@ -472,12 +508,12 @@ function shelf() {
       try {
         const sample = library[b.dataset.example]
         const plan = await example(sample)
-        openDoc(plan)
+        openDoc(plan, undefined, 0, {}, true)
       } catch (e) {
         toast(e.message)
       }
     }
-  $('#template').onclick = () => openDoc(starter())
+  $('#template').onclick = () => openDoc(starter(), undefined, 0, {}, true)
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -597,6 +633,36 @@ window.addEventListener('drop', async (e) => {
       toast(e.message)
     }
 })
+async function copyNow(book = false) {
+  if (loadingPlan || gesture) return
+  const data = book ? root : { blueprint: bp }
+  const encoded = encode(data)
+  try {
+    // Safari requires the write itself to run within the click gesture.
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      const blob = encoded.then((text) => new Blob([text], { type: 'text/plain' }))
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
+    } else {
+      const text = await encoded
+      await navigator.clipboard.writeText(text)
+    }
+    toast(book ? 'Book copied' : 'Blueprint copied')
+  } catch {
+    try {
+      const text = await encoded
+      modal(
+        'Copy ' + (book ? 'book' : 'blueprint'),
+        '<textarea id="manualCopy" aria-label="Blueprint string" readonly></textarea><p>Press Ctrl+C or ⌘C, or touch and hold to copy.</p>',
+      )
+      $('#manualCopy').value = text
+      $('#manualCopy').focus()
+      $('#manualCopy').select()
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+}
+$('#quickCopy').onclick = () => copyNow()
 let exportRequest = 0
 $('#export').onclick = async () => {
   modal(
@@ -1191,8 +1257,10 @@ window.onkeydown = (e) => {
   if (dialog.open) return
   if (e.target.matches('input,textarea,select')) {
     if (e.key === 'Escape') {
-      e.target.value = ''
-      palette()
+      if (e.target.id === 'query') {
+        e.target.value = ''
+        palette()
+      }
       canvas.focus()
     }
     return
@@ -1283,27 +1351,35 @@ async function openLinkedPlan() {
   if (!key) return
   const initial = root
 
-  const sample = library.find((f) => f.name === key)
+  const sample = key === 'Green-circuits' ? { name: key } : library.find((f) => f.name === key)
   if (!sample) return toast('Blueprint unavailable')
+  loadingPlan = true
+  $('#quickCopy').disabled = true
   try {
     const plan = await example(sample)
     if (root !== initial || back.length || gesture || dialog.open) return
     const start = Number(params.get('page') || 1) - 1
     const serialized = JSON.stringify(plan)
-    let match
+    let match,
+      settings = {}
     for (const id of Object.keys(index)) {
       if (!index[id].name || index[id].name !== (plan.blueprint_book?.label || plan.blueprint?.label))
         continue
       const data = id === docId ? root : JSON.parse(localStorage.getItem(storage + id))?.root
       if (JSON.stringify(data) === serialized) {
         match = id
+        settings =
+          id === docId ? preferences : JSON.parse(localStorage.getItem(storage + id))?.preferences || {}
         break
       }
     }
-    openDoc(plan, match, Number.isInteger(start) ? start : 0)
+    openDoc(plan, match, Number.isInteger(start) ? start : 0, settings, true)
     history.replaceState(null, '', location.pathname)
   } catch (e) {
     toast(e.message)
+  } finally {
+    loadingPlan = false
+    $('#quickCopy').disabled = !(bp.entities?.length || bp.tiles?.length)
   }
 }
 openLinkedPlan()

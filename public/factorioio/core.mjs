@@ -176,6 +176,10 @@ export function ports(bp) {
     const [dx, dy] = offset
     labels.push({ x: px + dx * 1.36, y: py + dy * 1.36, id, dx, dy, output, scale })
   }
+  if (bp.label?.startsWith('Coal | West |') && b.w === 35 && b.h === 33) {
+    if (bp.label.includes('Two')) add(0.5, 15.5, 'coal', 'left', true, 0.77)
+    add(0.5, 16.5, 'coal', 'left', true, 0.77)
+  }
   if (bp.label === 'Green circuits' && b.w === 23 && b.h === 12) {
     add(0.5, 0.5, 'copper-plate')
     add(0.5, 11.5, 'iron-plate')
