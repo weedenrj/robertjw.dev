@@ -2,7 +2,19 @@
 
 [Open the editor](https://www.robertjw.dev/beltprint)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a library design. The logo returns to the start screen, which lists recent drafts. The blueprint name opens file and view options.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start with an output like [50 red chips/min](https://www.robertjw.dev/beltprint?goal=50+red+chips%2Fmin), a blank grid, an import, or a saved design. The logo returns to the start screen, which lists recent drafts. The blueprint name opens file and view options.
+
+## Your library
+
+The first time you open Beltprint in a new browser, **Continue** shows **Green circuits** and a **Starter book** with green and red circuit lines. Both are yours to change or delete. Browsers with existing drafts keep their own library.
+
+Open **Library** from the start screen or the blueprint menu. Search by name or sort by **Name** or **Edited**. Select a row to preview the layout, open it or copy its Factorio string. The row buttons let you rename it, change its icon, duplicate it, export a file or delete it. Use **+** to start a blueprint or book, choose a production target or import a string.
+
+Expand a book to open or copy individual pages. Drag the grip to reorder pages or press Alt+Up or Alt+Down. You can also duplicate a page or choose **Add page**. A book needs at least one page. For nested books, you can open, rename and copy pages, but rearranging them is disabled.
+
+Up and Down select a row. Enter opens it, F2 renames it, and Delete or Backspace removes it immediately. Choose **Undo** or press Ctrl+Z or Cmd+Z within eight seconds to restore it. Hovering over the row or focusing Undo pauses the timer. Closing the library ends the undo period. If the library is empty, you can add the two starters again.
+
+## Planning and editing
 
 The **Production** panel shows the direct ingredients for your target and the capacity of placed machines. To set a target, choose the item, an amount, and per minute or per second. A page with no target keeps that form behind **Compare with a target**. Select the machine row to place it with its recipe. **Build line** appears for supported solid-item recipes on empty grids. It adds belts, inserters, assemblers and poles in one undoable step. Seven Assembler 2s have a ceiling of 52.5 red chips/min. Feed green chips, plastic and copper cable from the west, in that order from the top.
 
