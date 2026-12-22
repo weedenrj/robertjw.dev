@@ -292,6 +292,7 @@ function openDoc(doc, id = newId(), i = 0, settings = {}) {
   $('#saved').textContent = ''
   delete $('#saved').dataset.state
   // A new blank canvas becomes a saved draft on the first edit.
+  designPreview = undefined
   docId = id ?? newId()
   preferences = settings
   root = doc
@@ -541,6 +542,41 @@ function row(item, text, sub = '', extra = '') {
     '</small></button>'
   )
 }
+// Only follow the disk copy while the editor still shows the original design.
+let designPreview
+function openExample(sample, plan, id, start, settings) {
+  if (openDoc(plan, id, start, settings) && import.meta.hot) {
+    designPreview = { name: sample.name, id: docId, original: JSON.stringify(root) }
+  }
+}
+if (import.meta.hot) {
+  const clean = () =>
+    designPreview &&
+    designPreview.id === docId &&
+    !gesture &&
+    !dialog.open &&
+    JSON.stringify(root) === designPreview.original
+
+  import.meta.hot.on('blueprint', async ({ name, text }) => {
+    if (designPreview?.name !== name || designPreview.id !== docId) return
+    // A newer save can finish decoding first.
+    const current = { ...designPreview }
+    designPreview = current
+    try {
+      const plan = await decode(text)
+      if (designPreview !== current) return
+      if (!clean()) return toast('File changed. Reopen the design to keep your draft separate.')
+      openExample(current, plan, docId, page, preferences)
+    } catch (error) {
+      toast(error.message)
+    }
+  })
+  import.meta.hot.on('vite:beforeFullReload', () => {
+    if (!clean()) return
+    const query = new URLSearchParams({ plan: designPreview.name, page: page + 1 })
+    history.replaceState(null, '', '?' + query)
+  })
+}
 async function example(sample) {
   if (sample.name === 'Green-circuits') return starter()
   const response = await fetch(new URL('./blueprints/' + sample.name + '.txt', import.meta.url))
@@ -625,7 +661,7 @@ function shelf(list) {
         const sample = library[b.dataset.example]
         const plan = await example(sample)
         if (!b.isConnected || !dialog.open) return
-        openDoc(plan)
+        openExample(sample, plan)
       } catch (e) {
         toast(e.message)
       }
@@ -1493,7 +1529,8 @@ async function openLinkedPlan() {
     return
   }
   const initial = root
-  const sample = key === 'Green-circuits' ? { name: key } : library.find((f) => f.name === key)
+  const localFile = import.meta.hot && /^[\w-]+$/.test(key)
+  const sample = key === 'Green-circuits' || localFile ? { name: key } : library.find((f) => f.name === key)
   if (!sample) return toast('Blueprint unavailable')
   loadingPlan = true
   $('#quickCopy').disabled = true
@@ -1520,7 +1557,7 @@ async function openLinkedPlan() {
         break
       }
     }
-    openDoc(plan, match, Number.isInteger(start) ? start : 0, settings)
+    openExample(sample, plan, match, Number.isInteger(start) ? start : 0, settings)
     history.replaceState(null, '', location.pathname)
   } catch (e) {
     toast(e.message)

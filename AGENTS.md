@@ -11,6 +11,10 @@ Every automation for this project must explicitly link to an existing supporting
 
 The public website is static HTML in `public/`. Files there are deployable content; keep interview notes, history excerpts, analytics, and unapproved drafts in the private artifact directory named by the skills.
 
+## Factorio IO
+
+For editor or factory design requests, start in [the workshop](.agents/skills/factorio-io/SKILL.md). Run `npm ci` once per checkout, then `npm run dev` and open `/factorioio/` on the printed port.
+
 ## Hosting and deployment
 
 Edit the static HTML and CSS directly; no package install or frontend build is needed.
