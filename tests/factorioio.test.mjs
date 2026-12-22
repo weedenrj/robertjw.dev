@@ -10,6 +10,8 @@ import {
   ports,
   rect,
   starter,
+  shouldResume,
+  empty,
 } from '../public/factorioio/core.mjs'
 import {
   imageURL,
@@ -218,4 +220,21 @@ test('unknown mod names cannot turn into image requests', () => {
     assert.equal(imageURL(id), undefined)
     assert.equal(buildingURL(id), undefined)
   }
+})
+
+test('the start screen replaces empty layouts and the original automatic demo', () => {
+  assert.equal(shouldResume(null, undefined), false)
+  assert.equal(shouldResume('scratch', empty('Blank')), false)
+  assert.equal(shouldResume('green-circuits', starter()), false)
+  const edited = starter()
+  edited.blueprint.entities[0].direction = 12
+  assert.equal(shouldResume('green-circuits', edited), true)
+  assert.equal(shouldResume('user-copy', starter()), true)
+  const tiled = empty('Concrete')
+  tiled.blueprint.tiles = [{ name: 'concrete', position: { x: 0, y: 0 } }]
+  assert.equal(shouldResume('tiles', tiled), true)
+  assert.equal(
+    shouldResume('book', { blueprint_book: { blueprints: [empty('Empty'), starter()] } }),
+    true,
+  )
 })

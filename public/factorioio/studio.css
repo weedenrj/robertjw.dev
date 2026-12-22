@@ -973,10 +973,6 @@ header .actions button {
     height: 44px;
   }
 }
-a.brand {
-  color: var(--ink);
-  text-decoration: none;
-}
 #credits {
   font-size: 12px;
   font-weight: 400;
@@ -999,4 +995,112 @@ a.brand {
   place-items: center;
   color: var(--muted);
   font: 12px var(--mono);
+}
+
+/* The editor is mounted only after choosing a layout. */
+#start {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: radial-gradient(ellipse at center, #182331 0, #10161f 66%, #0e131a);
+}
+#start:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(#92abc512 1px, transparent 1px),
+    linear-gradient(90deg, #92abc512 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, #0003 0%, #000 54%, #0001 100%);
+  pointer-events: none;
+}
+.launch {
+  text-align: center;
+  padding-bottom: clamp(4px, 5vh, 54px);
+}
+.launch h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: clamp(30px, 5.5vw, 40px);
+  letter-spacing: -1.65px;
+  line-height: 1.2;
+  margin: 0;
+}
+.launch b {
+  color: var(--gold);
+  margin-left: 3px;
+}
+#startActions {
+  margin-top: 32px;
+}
+.start-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.start-row button {
+  height: 45px;
+  border-radius: 8px;
+  font-size: 15px;
+  padding: 0 20px;
+  gap: 8px;
+}
+#startLibrary {
+  margin: 14px auto 0;
+  font-size: 14px;
+  color: #b1c0d1;
+}
+#startLibrary:hover {
+  color: var(--ink);
+  background: #293443;
+}
+#startError a {
+  color: var(--gold);
+}
+#modal #startFiles {
+  max-height: min(60dvh, 530px);
+  padding-bottom: 0;
+}
+#startFiles .row {
+  min-width: 0;
+}
+#startFiles h3:first-child {
+  margin-top: 8px;
+}
+#home {
+  justify-content: flex-start;
+  border-radius: 0;
+}
+#home:hover {
+  background: transparent;
+}
+#notice,
+#drop {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+body.empty :is(#stats, #quickCopy, #export, .topRight, .zoom, #create),
+body.empty .tools:not(.placing),
+#saved:empty {
+  display: none;
+}
+@media (max-width: 360px) {
+  #start {
+    padding: 12px;
+  }
+  .start-row button {
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 14px;
+  }
 }

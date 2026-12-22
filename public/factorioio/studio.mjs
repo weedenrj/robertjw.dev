@@ -1,6 +1,7 @@
 import {
   empty,
   starter,
+  shouldResume,
   decode,
   encode,
   pages,
@@ -56,12 +57,11 @@ let preview = [],
 const selection = new Set(),
   back = [],
   forward = []
-const storage = 'rjw.factorio.v1.',
-  starterId = 'green-circuits'
+const storage = 'rjw.factorio.v1.'
 let grid,
   preferences = {},
   loadingPlan = false
-const { view, paint, invalidate } = renderer(canvas, () => ({
+const getScene = () => ({
   bp,
   selected: selection,
   preview,
@@ -71,8 +71,9 @@ const { view, paint, invalidate } = renderer(canvas, () => ({
   drag: gesture?.done ? gesture.move : null,
   marquee,
   annotations,
-  patch: isMine(bp) && preferences.patch !== false,
-}))
+  patch: bp && isMine(bp) && preferences.patch !== false,
+})
+const { view, paint, invalidate } = renderer(canvas, getScene)
 let timer,
   saver,
   library = [
@@ -140,6 +141,10 @@ function update() {
   grid = spatialIndex(bp.entities)
   invalidate()
   const { w, h } = bounds(bp)
+  document.body.classList.toggle(
+    'empty',
+    !root.blueprint_book && !bp.entities?.length && !bp.tiles?.length,
+  )
   $('#stats').textContent =
     Math.ceil(w) +
     ' × ' +
@@ -151,6 +156,7 @@ function update() {
   $('#fileIcon').innerHTML = root.blueprint_book
     ? img('blueprint-book', 25)
     : img(bp.icons?.[0]?.signal?.name || bp.entities?.find((e) => e.recipe)?.recipe || 'blueprint', 25)
+  $('.history').hidden = !back.length && !forward.length
   $('#undo').disabled = !back.length
   $('#redo').disabled = !forward.length
   $('#book').hidden = !root.blueprint_book
@@ -219,19 +225,44 @@ function zoom(scale, x = view.w / 2, y = view.h / 2) {
   zoomLabel()
   paint()
 }
-function openDoc(doc, id = crypto.randomUUID(), i = 0, settings = {}, workshop = false) {
+function startScreen() {
+  if (unsaved && !save()) return
+  root = bp = docId = undefined
+  $('header').hidden = $('main').hidden = true
+  $('#start').hidden = false
+  $('#notice').hidden = true
+  document.title = 'Factorio IO · Blueprint editor'
+  try {
+    localStorage.removeItem(storage + 'last')
+  } catch {}
+  $('#startNew').focus({ preventScroll: true })
+}
+
+function newId() {
+  return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+}
+function openDoc(doc, id = newId(), i = 0, settings = {}, workshop = false) {
   if (root && unsaved && !save() && !confirm('Your changes could not be saved. Discard this draft?'))
     return false
-  docId = id
+  clearTimeout(saver)
+  unsaved = false
+  $('#saved').textContent = ''
+  delete $('#saved').dataset.state
+  // A new blank canvas becomes a saved draft on the first edit.
+  docId = id ?? newId()
   preferences = settings
   root = doc
-  switchPage(i)
+  $('#start').hidden = true
+  $('header').hidden = $('main').hidden = false
+  if (dialog.open && $('#startFiles')) dialog.close()
+  resize()
+  switchPage(i, false)
   sidebar(workshop ? 'rates' : 'parts')
-  $('#sidebar').classList.remove('open')
-  save()
+  $('#sidebar').classList.toggle('open', id === null)
+  if (id !== null) save()
   return true
 }
-function switchPage(i) {
+function switchPage(i, persist = true) {
   const list = pages(root)
   page = list[i] ? i : 0
   bp = list[page]
@@ -241,7 +272,7 @@ function switchPage(i) {
   mode('select')
   update()
   fit()
-  dirty()
+  if (persist) dirty()
 }
 function load(id) {
   const data = JSON.parse(localStorage.getItem(storage + id))
@@ -258,6 +289,7 @@ function mode(next, source = null) {
   for (const b of all('[data-tool]')) b.classList.toggle('active', b.dataset.tool === tool)
   for (const b of all('.tile')) b.classList.toggle('active', b.dataset.part === brush?.name)
   canvas.style.cursor = tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : 'crosshair'
+  $('.tools').classList.toggle('placing', !!brush)
   $('#hint').hidden = !brush
   if (brush) hint()
   inspect()
@@ -275,7 +307,7 @@ function rates() {
     preferences,
     save: dirty,
     copyBook: () => copyNow(true),
-    togglePatch: paint,
+    togglePatch: () => paint(),
   })
 }
 function sidebar(id) {
@@ -391,7 +423,11 @@ async function example(sample) {
   if (!response.ok) throw Error('Blueprint unavailable')
   return decode(await response.text())
 }
-function shelf() {
+function startLibrary() {
+  modal('Library', '<div class="scroll" id="startFiles"></div>')
+  shelf($('#startFiles'))
+}
+function shelf(list = $('#files')) {
   try {
     index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
   } catch {
@@ -407,8 +443,9 @@ function shelf() {
     'Red-chips-medium': 'Red circuits · 225/min',
     'Nauvis-book': 'Nauvis book',
   }
-  $('#files').innerHTML =
-    '<h3>My blueprints</h3>' +
+  const atStart = list.id === 'startFiles'
+  list.innerHTML =
+    (docs.length ? '<h3>My blueprints</h3>' : '') +
     docs
       .map(
         ([id, d], i) =>
@@ -426,7 +463,7 @@ function shelf() {
       )
       .join('') +
     '<h3>From the workshop</h3>' +
-    row('electronic-circuit', 'Green circuits', '', 'id="template"') +
+    row('electronic-circuit', 'Green circuits', '', atStart ? 'id="startTemplate"' : 'id="template"') +
     library
       .map(({ name }, i) =>
         row(
@@ -443,7 +480,7 @@ function shelf() {
         ),
       )
       .join('')
-  for (const b of all('[data-draft]'))
+  for (const b of list.querySelectorAll('[data-draft]'))
     b.onclick = () => {
       const id = docs[b.dataset.draft][0]
       if (id === docId) sidebar('parts')
@@ -455,7 +492,7 @@ function shelf() {
         }
       }
     }
-  for (const b of all('[data-trash]'))
+  for (const b of list.querySelectorAll('[data-trash]'))
     b.onclick = () => {
       const [id, doc] = docs[b.dataset.trash]
       modal(
@@ -464,7 +501,7 @@ function shelf() {
           esc(doc.name) +
           '</p><div class="actions"><button class="outline" id="cancel">Cancel</button><button class="danger" id="confirm">Delete</button></div>',
       )
-      $('#cancel').onclick = () => dialog.close()
+      $('#cancel').onclick = () => (atStart ? startLibrary() : dialog.close())
       $('#confirm').onclick = () => {
         dialog.close()
         try {
@@ -478,27 +515,25 @@ function shelf() {
         }
         if (id === docId) {
           clearTimeout(saver)
-          root = null
-        }
-        if (!root) {
-          const next = docs.find(([k]) => index[k])
-          if (next) load(next[0])
-          else openDoc(starter(), starterId)
-        }
-        shelf()
+          unsaved = false
+          startScreen()
+        } else if (atStart) startLibrary()
+        else shelf()
       }
     }
-  for (const b of all('[data-example]'))
+  for (const b of list.querySelectorAll('[data-example]'))
     b.onclick = async () => {
       try {
         const sample = library[b.dataset.example]
         const plan = await example(sample)
+        if (!b.isConnected || (atStart && !dialog.open)) return
         openDoc(plan, undefined, 0, {}, true)
       } catch (e) {
         toast(e.message)
       }
     }
-  $('#template').onclick = () => openDoc(starter(), undefined, 0, {}, true)
+  list.querySelector(atStart ? '#startTemplate' : '#template').onclick = () =>
+    openDoc(starter(), undefined, 0, {}, true)
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -594,7 +629,10 @@ function importDialog(input = '') {
     }
   }
 }
-$('#import').onclick = () => importDialog()
+$('#import').onclick = $('#startImport').onclick = () => importDialog()
+$('#startLibrary').onclick = startLibrary
+$('#startNew').onclick = () => openDoc(empty('Untitled blueprint'), null)
+$('#home').onclick = startScreen
 window.addEventListener('paste', (e) => {
   if (dialog.open || e.target.matches('input,textarea,select')) return
   const str = e.clipboardData.getData('text').trim()
@@ -1232,7 +1270,7 @@ $('#bill').onclick = () => {
   paint()
 }
 window.onkeydown = (e) => {
-  if (dialog.open) return
+  if (dialog.open || !root) return
   if (e.target.matches('input,textarea,select')) {
     if (e.key === 'Escape') {
       if (e.target.id === 'query') {
@@ -1323,9 +1361,13 @@ const firstOpen = new IntersectionObserver(([entry]) => {
 })
 try {
   index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-  load(localStorage.getItem(storage + 'last'))
+  const last = localStorage.getItem(storage + 'last')
+  if (last && !new URLSearchParams(location.search).get('plan')) {
+    const saved = JSON.parse(localStorage.getItem(storage + last))
+    if (shouldResume(last, saved?.root)) openDoc(saved.root, last, saved.page, saved.preferences)
+  }
 } catch {
-  openDoc(starter(), starterId)
+  // Keep the start screen available even when browser storage is blocked.
 }
 // Direct links open a workshop print without overwriting any edited copies.
 async function openLinkedPlan() {
@@ -1362,7 +1404,10 @@ async function openLinkedPlan() {
     toast(e.message)
   } finally {
     loadingPlan = false
-    $('#quickCopy').disabled = !(bp.entities?.length || bp.tiles?.length)
+    $('#quickCopy').disabled = !(bp?.entities?.length || bp?.tiles?.length)
   }
 }
-openLinkedPlan().finally(() => firstOpen.observe($('#palette')))
+openLinkedPlan().finally(() => {
+  firstOpen.observe($('#palette'))
+  $('#startActions').hidden = false
+})

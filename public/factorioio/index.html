@@ -15,11 +15,27 @@
     <link rel="icon" href="/factorioio/mark.svg" />
   </head>
   <body>
-    <header>
-      <a class="brand" href="/" aria-label="Factorio IO · Robert Weeden home">
+    <section id="start" aria-label="Blueprints">
+      <div class="launch">
+        <h1>
+          <img width="44" height="44" src="/factorioio/mark.svg" alt="" /><span>Factorio<b>IO</b></span>
+        </h1>
+        <div id="startActions" hidden>
+          <div class="start-row">
+            <button id="startNew" class="primary"><i data-icon="plus"></i>New blueprint</button>
+            <button id="startImport" class="outline"><i data-icon="import"></i>Import</button>
+          </div>
+          <button id="startLibrary"><i data-icon="book"></i>Open library</button>
+        </div>
+        <p id="startError" hidden>The editor failed to load. <a href="">Retry</a></p>
+        <noscript>Enable JavaScript to open the editor.</noscript>
+      </div>
+    </section>
+    <header hidden>
+      <button class="brand" id="home" title="Back to start" aria-label="Back to start">
         <img width="32" height="32" src="/factorioio/mark.svg" alt="" />
         <b>Factorio<span>IO</span></b>
-      </a>
+      </button>
       <button id="file" title="Open blueprint library">
         <span id="fileIcon"></span>
         <span id="title"></span>
@@ -42,7 +58,7 @@
         </button>
       </div>
     </header>
-    <main>
+    <main hidden>
       <aside id="sidebar">
         <div class="tabs">
           <button id="parts" class="active">Parts</button>
@@ -154,13 +170,21 @@
           </button>
         </div>
         <div class="float" id="hint" hidden></div>
-        <div class="float" id="notice" role="status" hidden></div>
-        <div id="drop" hidden>Drop a blueprint</div>
       </section>
     </main>
+    <div class="float" id="notice" role="status" hidden></div>
+    <div id="drop" hidden>Drop a blueprint</div>
     <dialog id="dialog" aria-labelledby="dialogTitle">
       <div id="modal"></div>
     </dialog>
-    <script type="module" src="/factorioio/studio.mjs"></script>
+    <script type="module">
+      import('/factorioio/studio.mjs?v=3').catch((error) => {
+        console.error(error)
+        document.querySelector('#start').hidden = false
+        document.querySelector('#startError').hidden = false
+        document.querySelector('#startActions').hidden = true
+        document.querySelector('header').hidden = document.querySelector('main').hidden = true
+      })
+    </script>
   </body>
 </html>

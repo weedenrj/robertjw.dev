@@ -310,3 +310,9 @@ export function spatialIndex(entities = []) {
     },
   }
 }
+
+// Keep old edits, but never auto-open the demo that earlier versions saved on first visit.
+export function shouldResume(id, root) {
+  if (!root || !pages(root).some((p) => p.entities?.length || p.tiles?.length)) return false
+  return id !== 'green-circuits' || JSON.stringify(root) !== JSON.stringify(starter())
+}

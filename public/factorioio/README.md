@@ -2,7 +2,7 @@
 
 [Open the editor](https://robertjw.dev/factorioio) · [Westbound coal](https://robertjw.dev/factorioio?plan=Coal-west) · [Oil starter](https://robertjw.dev/factorioio?plan=First-oil) · [Twin factories](https://robertjw.dev/factorioio?plan=Twin-factories&page=3)
 
-A free, unofficial tile editor for Factorio 2.x blueprints and books. Pick a part, drag to place it, and press R to rotate. Double-click a machine to set its recipe. Use F to fit the layout and ? for shortcuts.
+A free, unofficial tile editor for Factorio 2.x blueprints and books. Start a new blueprint, import one or open the library. Click the Factorio IO logo to return to the start screen. Pick a part, drag to place it, and press R to rotate. Double-click a machine to set its recipe. Use F to fit the layout and ? for shortcuts.
 
 Import a string, drop a text file, or open a sample in Library. **Copy blueprint** puts the current page on your clipboard for the Import string dialog in Factorio. **Rates** shows workshop estimates, adjustable inputs, hookups and **Copy entire book** for multi-page designs. Some samples use Factorissimo 3. Unsupported entities may have approximate footprints. The grid uses item icons with direction markers, so the machine previews can differ from the full in-game sprites. Check connections, power and throughput in the game.
 
