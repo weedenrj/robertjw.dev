@@ -8,6 +8,7 @@
       content="Build, edit and export Factorio blueprints and books on a tile grid. Free and open source. Drafts stay in your browser."
     />
     <meta name="theme-color" content="#151920" />
+    <meta name="referrer" content="no-referrer" />
     <link rel="canonical" href="https://www.robertjw.dev/factorioio" />
     <link rel="stylesheet" href="/factorioio/studio.css" />
     <title>Factorio IO · Blueprint editor</title>
@@ -15,10 +16,10 @@
   </head>
   <body>
     <header>
-      <div class="brand">
+      <a class="brand" href="/" aria-label="Factorio IO · Robert Weeden home">
         <img width="32" height="32" src="/factorioio/mark.svg" alt="" />
         <b>Factorio<span>IO</span></b>
-      </div>
+      </a>
       <button id="file" title="Open blueprint library">
         <span id="fileIcon"></span>
         <span id="title"></span>
@@ -68,7 +69,7 @@
         </div>
         <div id="calculator" class="scroll" hidden></div>
         <footer>
-          <a href="/" title="RJW home"> robertjw.dev </a>
+          <button id="credits" title="Artwork and licenses">Icons © Wube</button>
           <a
             href="https://github.com/weedenrj/robertjw.dev/tree/main/public/factorioio"
             target="_blank"

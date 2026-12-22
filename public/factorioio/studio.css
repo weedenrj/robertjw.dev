@@ -973,3 +973,30 @@ header .actions button {
     height: 44px;
   }
 }
+a.brand {
+  color: var(--ink);
+  text-decoration: none;
+}
+#credits {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  padding: 0;
+}
+#credits:hover {
+  color: var(--ink);
+  background: none;
+}
+.credits {
+  line-height: 1.5;
+  font-size: 14px;
+}
+.credits a {
+  color: var(--gold);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font: 12px var(--mono);
+}

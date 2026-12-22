@@ -1,5 +1,5 @@
 import { production, evaluate, isMine } from './rates.mjs'
-import { imageURL } from './art.mjs'
+import { itemIcon } from './art.mjs'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const fmt = (n) => number.format(n)
@@ -48,9 +48,9 @@ export function showRates({ root, bp, page, preferences, save, copyBook, toggleP
     : ''
   const supportsField = model.switchOil && crude
   panel.innerHTML =
-    '<div class="rate-title"><img src="' +
-    imageURL(icon) +
-    '" alt="" width="30" height="30"><b>' +
+    '<div class="rate-title">' +
+    itemIcon(icon, 30) +
+    '<b>' +
     item +
     '</b></div>' +
     (scope ? '<div class="rate-scope">' + scope + ' combined</div>' : '') +

@@ -19,7 +19,8 @@ import {
 import { showRates } from './calculator.mjs'
 import { isMine } from './rates.mjs'
 import { renderer } from './render.mjs'
-import { imageURL } from './art.mjs'
+import { itemIcon as img } from './art.mjs'
+import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
 
 const $ = (s) => document.querySelector(s),
@@ -29,14 +30,6 @@ const esc = (s) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   )
-const img = (n, w = 26) =>
-  '<img class="item" alt="" draggable="false" width="' +
-  w +
-  '" height="' +
-  w +
-  '" src="' +
-  imageURL(n) +
-  '">'
 const btn = (icon, id, title) =>
   '<button id="' + id + '" aria-label="' + title + '" title="' + title + '">' + glyph(icon) + '</button>'
 for (const el of all('[data-icon]')) el.innerHTML = glyph(el.dataset.icon)
@@ -65,14 +58,6 @@ const selection = new Set(),
   forward = []
 const storage = 'rjw.factorio.v1.',
   starterId = 'green-circuits'
-const recipes = [
-  ...new Set([
-    ...'copper-cable electronic-circuit advanced-circuit processing-unit iron-gear-wheel iron-stick engine-unit electric-engine-unit pipe automation-science-pack logistic-science-pack military-science-pack chemical-science-pack production-science-pack utility-science-pack low-density-structure electric-engine-unit flying-robot-frame construction-robot logistic-robot rail train-stop locomotive cargo-wagon fluid-wagon rocket-fuel satellite rocket-silo concrete refined-concrete landfill stone-wall gate repair-pack firearm-magazine piercing-rounds-magazine grenade explosive-rocket rocket cannon-shell gun-turret laser-turret car tank light-armor heavy-armor modular-armor power-armor speed-module productivity-module efficiency-module speed-module-2 efficiency-module-2 productivity-module-2 beacon centrifuge nuclear-reactor heat-exchanger steam-turbine heat-pipe small-lamp programmable-speaker constant-combinator decider-combinator arithmetic-combinator barrel'.split(
-      ' ',
-    ),
-    ...names.filter((n) => !n.startsWith('factory-')),
-  ]),
-]
 let grid,
   preferences = {},
   loadingPlan = false
@@ -164,7 +149,7 @@ function update() {
     ' parts'
   $('#title').textContent = nameOf()
   $('#fileIcon').innerHTML = root.blueprint_book
-    ? glyph('book')
+    ? img('blueprint-book', 25)
     : img(bp.icons?.[0]?.signal?.name || bp.entities?.find((e) => e.recipe)?.recipe || 'blueprint', 25)
   $('#undo').disabled = !back.length
   $('#redo').disabled = !forward.length
@@ -392,7 +377,7 @@ function row(item, text, sub = '', extra = '') {
     '<button class="row" ' +
     extra +
     '>' +
-    (typeof item === 'string' && item.startsWith('@') ? glyph(item.slice(1)) : img(item)) +
+    img(item) +
     '<span class="truncate">' +
     esc(text) +
     '</span><small>' +
@@ -430,7 +415,7 @@ function shelf() {
           '<div class="draft' +
           (id === docId ? ' current' : '') +
           '">' +
-          row(d.book ? '@book' : '@file', d.name, '', 'data-draft="' + i + '"') +
+          row(d.book ? 'blueprint-book' : 'blueprint', d.name, '', 'data-draft="' + i + '"') +
           '<button class="trash" aria-label="Delete ' +
           esc(d.name) +
           '" title="Delete local copy" data-trash="' +
@@ -451,7 +436,7 @@ function shelf() {
               ? 'plastic-bar'
               : name.includes('Red-chips')
                 ? 'advanced-circuit'
-                : '@book',
+                : 'blueprint-book',
           aliases[name] || name,
           '',
           'data-example="' + i + '"',
@@ -561,7 +546,7 @@ $('#book').onclick = () => {
   box.innerHTML = pages(root)
     .map((p, i) =>
       row(
-        p.icons?.[0]?.signal?.name || '@file',
+        p.icons?.[0]?.signal?.name || 'blueprint',
         p.label || 'Page ' + (i + 1),
         i + 1,
         'data-page="' + i + '"',
@@ -715,6 +700,17 @@ $('#export').onclick = async () => {
   if ($('#scope')) $('#scope').onchange = fill
   await fill()
 }
+$('#credits').onclick = () =>
+  modal(
+    'Artwork',
+    `
+    <div class="credits">
+      <p>Factorio icons © Wube Software Ltd. All rights reserved. No redistribution.</p>
+      <p>Icons come from the <a href="https://wiki.factorio.com/Factorio:Copyrights" target="_blank" rel="noopener">official Factorio Wiki</a>. The <a href="https://factorio.com/terms-of-service" target="_blank" rel="noopener">Factorio terms</a> apply.</p>
+      <p>Factory buildings and icons from <a href="https://mods.factorio.com/mod/factorissimo-2-notnotmelon" target="_blank" rel="noopener">Factorissimo 3</a> by MagmaMcFry, LambdaLemon, TheKingJo and contributors. <a href="/factorioio/factorissimo/LICENSE" target="_blank" rel="noopener">MIT license</a></p>
+      <p>Factorio IO is an independent, noncommercial fan tool. Wube does not sponsor or endorse it.</p>
+    </div>`,
+  )
 $('#help').onclick = () =>
   modal(
     'Shortcuts',
@@ -812,27 +808,9 @@ function inspect() {
   }
   $('#dismiss').onclick = () => mode('select')
 }
-const chemical =
-  'sulfur sulfuric-acid plastic-bar lubricant battery explosives heavy-oil-cracking light-oil-cracking solid-fuel-from-light-oil solid-fuel-from-heavy-oil solid-fuel-from-petroleum-gas'.split(
-    ' ',
-  )
-const refining = ['basic-oil-processing', 'advanced-oil-processing', 'coal-liquefaction']
 function recipeDialog(e, isFilter) {
   const list = isFilter
-    ? [
-        ...new Set([
-          ...recipes,
-          ...names,
-          'iron-plate',
-          'copper-plate',
-          'coal',
-          'stone',
-          'stone-brick',
-          'steel-plate',
-          'iron-ore',
-          'copper-ore',
-        ]),
-      ]
+    ? [...new Set([...recipes, ...names, ...materials])]
     : e.name === 'chemical-plant'
       ? chemical
       : e.name === 'oil-refinery'
@@ -1337,7 +1315,12 @@ window.onblur = () => {
   finish(true)
 }
 resize()
-palette()
+// Skip offscreen inventory downloads on shared links and narrow screens.
+const firstOpen = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return
+  firstOpen.disconnect()
+  if (!$('#categories').childElementCount) palette()
+})
 try {
   index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
   load(localStorage.getItem(storage + 'last'))
@@ -1382,4 +1365,4 @@ async function openLinkedPlan() {
     $('#quickCopy').disabled = !(bp.entities?.length || bp.tiles?.length)
   }
 }
-openLinkedPlan()
+openLinkedPlan().finally(() => firstOpen.observe($('#palette')))

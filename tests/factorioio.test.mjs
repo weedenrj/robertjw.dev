@@ -1,8 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
-import { bounds, decode, encode, pages, ports, rect, starter } from '../public/factorioio/core.mjs'
-
+import {
+  bounds,
+  decode,
+  encode,
+  names,
+  pages,
+  ports,
+  rect,
+  starter,
+} from '../public/factorioio/core.mjs'
+import {
+  imageURL,
+  buildingURL,
+  iconNames,
+  recipes,
+  materials,
+  chemical,
+  refining,
+} from '../public/factorioio/inventory.mjs'
 import { production, evaluate } from '../public/factorioio/rates.mjs'
 
 const library = new URL('../public/factorioio/blueprints/', import.meta.url)
@@ -141,4 +158,64 @@ test('workshop recipe limits cover oil, the circuit starter and every Nauvis pag
     [45, 90, 90, 45, 22.5, 22.5, 225],
   )
   assert.equal(plans[5].fields.find(([i]) => i === 'Crude oil')[1], 31.25)
+})
+
+test('all parts, recipes, sample items, book icons and port labels have an inventory image', async () => {
+  const needed = new Set([
+    ...names,
+    ...materials,
+    ...recipes,
+    ...chemical,
+    ...refining,
+    'blueprint',
+    'blueprint-book',
+  ])
+  for (const file of await readdir(library)) {
+    if (!file.endsWith('.txt')) continue
+    const root = await read(file)
+    for (const bp of pages(root)) {
+      for (const entity of bp.entities) {
+        needed.add(entity.name)
+        if (entity.recipe) needed.add(entity.recipe)
+      }
+      for (const icon of bp.icons || []) needed.add(icon.signal.name)
+      for (const port of ports(bp)) for (const item of [port.id].flat()) needed.add(item)
+      const output = production(root, bp)
+      if (output) needed.add(output.icon)
+    }
+  }
+  assert.deepEqual(
+    [...needed].filter((n) => !imageURL(n)),
+    [],
+  )
+  assert.equal(
+    imageURL('long-handed-inserter'),
+    'https://wiki.factorio.com/images/Long-handed_inserter.png',
+  )
+  assert.equal(imageURL('small-lamp'), 'https://wiki.factorio.com/images/Lamp.png')
+  assert.equal(imageURL('stone-wall'), 'https://wiki.factorio.com/images/Wall.png')
+  for (const id of iconNames) {
+    if (!id.startsWith('factory-')) {
+      assert.match(imageURL(id), /^https:\/\/wiki\.factorio\.com\/images\/[\w-]+\.png$/)
+      continue
+    }
+    for (const asset of [imageURL(id), buildingURL(id)]) {
+      const file = await readFile(new URL('../public' + asset, import.meta.url))
+      assert.equal(file.subarray(1, 4).toString(), 'PNG')
+      assert.ok(file.readUInt32BE(16) >= 64)
+    }
+  }
+})
+test('unknown mod names cannot turn into image requests', () => {
+  for (const id of [
+    'secret-custom-build',
+    '../iron-ore',
+    'constructor',
+    'https://example.org/x',
+    'factory-2.png',
+    '__proto__',
+  ]) {
+    assert.equal(imageURL(id), undefined)
+    assert.equal(buildingURL(id), undefined)
+  }
 })

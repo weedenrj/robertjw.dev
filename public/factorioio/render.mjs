@@ -1,11 +1,36 @@
 import { rect, belt, isArm } from './core.mjs'
-import { artwork, armColor, tier } from './art.mjs'
+import { artwork, armColor, tier, shortName } from './art.mjs'
 const points = [
   [0, -1],
   [1, 0],
   [0, 1],
   [-1, 0],
 ]
+
+// Local [right, forward] offsets for fluid ports.
+const fluidTaps = {
+  'chemical-plant': [
+    [-1, 1],
+    [1, 1],
+    [-1, -1],
+    [1, -1],
+  ],
+  'oil-refinery': [
+    [-1, -2],
+    [1, -2],
+    [-2, 2],
+    [0, 2],
+    [2, 2],
+  ],
+  'basic-oil-processing': [
+    [1, -2],
+    [2, 2],
+  ],
+  'storage-tank': [
+    [-1, 1],
+    [1, -1],
+  ],
+}
 
 function beltTurn(x, y, q, belts) {
   const feeds = (d) => belts.get(x - points[d][0] + ',' + (y - points[d][1])) === d
@@ -100,13 +125,36 @@ export function renderer(canvas, getScene) {
       ctx.stroke()
     }
   }
-  function icon(id, x, y, s) {
-    ctx.drawImage(artwork(id), x - s / 2, y - s / 2, s, s)
+  function imageReady() {
+    invalidate()
+    paint()
   }
-  // Draw each variant once. Rotations and corners share the same geometry.
+  function icon(id, x, y, s) {
+    const img = artwork(id, imageReady)
+    if (img) {
+      ctx.drawImage(img, x - s / 2, y - s / 2, s, s)
+      return
+    }
+    box(x - s * 0.43, y - s * 0.43, s * 0.86, s * 0.86, s * 0.1, '#283442', '#55687a')
+    if (view.scale * s >= 14) {
+      ctx.save()
+      ctx.fillStyle = '#d6e1e9'
+      ctx.font = 'bold ' + s * 0.36 + 'px monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(shortName(id), x, y, s * 0.72)
+      ctx.restore()
+    }
+  }
+  // Use the belt tread from the item icon. Cache the straight and corner pieces at every rotation.
   const tracks = new Map()
-  function conveyor(x, y, q, turn, color) {
-    const key = color + q + ',' + turn
+  function conveyor(x, y, q, turn, name) {
+    const img = artwork(name, imageReady)
+    if (!img) {
+      arrow(x, y, q * 4, tier(name), 0.32)
+      return
+    }
+    const key = name + q + ',' + turn
     if (!tracks.has(key)) {
       const tile = document.createElement('canvas')
       tile.width = tile.height = 96
@@ -114,52 +162,44 @@ export function renderer(canvas, getScene) {
       c.translate(48, 48)
       c.scale(96, 96)
       c.rotate((q * Math.PI) / 2)
-      c.beginPath()
-      if (turn) {
-        c.moveTo(-turn * 0.52, 0)
-        c.quadraticCurveTo(0, 0, 0, -0.52)
-      } else {
-        c.moveTo(0, 0.52)
-        c.lineTo(0, -0.52)
-      }
-      for (const [stroke, width] of [
-        ['#080f16', 0.97],
-        ['#677382', 0.88],
-        ['#1b2632', 0.76],
-        ['#394554', 0.68],
-      ]) {
-        c.lineWidth = width
-        c.strokeStyle = stroke
-        c.stroke()
-      }
       if (!turn) {
-        for (const y of [-0.38, -0.14, 0.14, 0.38]) {
-          c.fillStyle = '#233040'
-          c.fillRect(-0.34, y, 0.68, 0.035)
-        }
-        for (const x of [-0.439, 0.38]) {
-          c.fillStyle = '#adb8c5'
-          c.fillRect(x, -0.3, 0.06, 0.24)
-        }
+        c.rotate(-Math.PI / 2)
+        c.drawImage(img, 1, 0, 62, 46, -0.5, -0.44, 1, 0.88)
       } else {
-        c.translate(-turn * 0.12, -0.12)
-        c.rotate((-turn * Math.PI) / 4)
-      }
-      for (const y of [-0.17, 0.16]) {
-        c.beginPath()
-        c.moveTo(-0.23, y + 0.09)
-        c.lineTo(0, y - 0.07)
-        c.lineTo(0.23, y + 0.09)
-        c.strokeStyle = '#16202a'
-        c.lineWidth = 0.17
-        c.stroke()
-        c.strokeStyle = color
-        c.lineWidth = 0.104
-        c.stroke()
+        // The inside corner is half a tile from the belt's center line.
+        c.translate(turn * 0.5, -0.5)
+        c.scale(-turn, 1)
+        const step = Math.PI / 2 / 32
+        c.rotate(-step / 2)
+        for (let i = 0; i < 32; i++) {
+          c.drawImage(img, i * 2, 0, 2, 46, -step / 2, 0.06, step + 0.003, 0.88)
+          c.rotate(-step)
+        }
       }
       tracks.set(key, tile)
     }
-    ctx.drawImage(tracks.get(key), x - 0.504, y - 0.504, 1.008, 1.008)
+    ctx.drawImage(tracks.get(key), x - 0.506, y - 0.506, 1.012, 1.012)
+  }
+  function pipe(x, y, occupied) {
+    const img = artwork('pipe', imageReady)
+    const connected = points.map(([dx, dy]) => occupied.has(x + dx + ',' + (y + dy)))
+    if (!img || !connected.some(Boolean)) {
+      icon('pipe', x, y, 1)
+      return
+    }
+    ctx.save()
+    ctx.translate(x, y)
+    for (let i = 0; i < 4; i++) {
+      if (connected[i]) ctx.drawImage(img, 0, 2, 64, 32, -0.5, -0.51, 1, 0.54)
+      ctx.rotate(Math.PI / 2)
+    }
+    if (connected[0] !== connected[2] || connected[1] !== connected[3] || connected.every(Boolean)) {
+      ctx.beginPath()
+      ctx.arc(0, 0, 0.265, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.drawImage(img, 10, 25, 43, 39, -0.29, -0.29, 0.58, 0.58)
+    }
+    ctx.restore()
   }
   function arrow(x, y, dir, c, r) {
     ctx.save()
@@ -195,56 +235,60 @@ export function renderer(canvas, getScene) {
       q = Math.floor(d / 4) % 4
     const r = Math.min(w, h)
     if (belt(n)) {
-      conveyor(x, y, q, beltTurn(x, y, q, belts), tier(n))
+      conveyor(x, y, q, beltTurn(x, y, q, belts), n)
       return
     }
     if (isArm(n)) {
       const color = armColor(n)
       ctx.save()
       ctx.translate(x, y)
+      icon(n, 0, 0, 0.93)
       ctx.rotate((d * Math.PI) / 8)
-      box(-0.33, -0.29, 0.66, 0.57, 0.11, '#283645', '#060d14', 0.06)
-      line(-0.21, -0.25, 0.15, 0.11, 0.22, '#090e14')
-      line(-0.21, -0.25, 0.15, 0.11, 0.125, color)
-      box(-0.09, -0.08, 0.19, 0.18, 0.08, '#bcdaef', '#0c1721', 0.04)
-      arrow(0, 0.38, 8, color, 0.235)
+      arrow(0, 0.41, 8, color, 0.245)
       ctx.restore()
       return
     }
-    if (n === 'pipe') {
-      const offsets = points.filter(([dx, dy]) => occupied.has([x + dx, y + dy].join(',')))
-      for (const [dx, dy] of offsets) {
-        line(x, y, x + dx * 0.51, y + dy * 0.51, 0.51, '#10151d')
-        line(x, y, x + dx * 0.51, y + dy * 0.51, 0.4, '#667786')
-        line(x - 0.06, y - 0.06, x + dx * 0.51 - 0.06, y + dy * 0.51 - 0.06, 0.09, '#a9b4ba')
-      }
-      box(x - 0.26, y - 0.26, 0.52, 0.52, 0.13, '#82939d', '#27303b', 0.065)
-      return
-    }
+    if (n === 'pipe') return pipe(x, y, occupied)
     if (n === 'small-electric-pole' || n === 'medium-electric-pole') {
-      ctx.drawImage(artwork(n), x - 0.58, y - 1.61, 1.16, 2.1)
+      icon(n, x, y - 0.49, 1.78)
       return
     }
-    if (n.endsWith('splitter') || n.includes('underground-belt')) {
+    if (/^factory-[123]$/.test(n)) {
+      const sprite = artwork(n, imageReady, true)
+      if (sprite) {
+        const sw = sprite.naturalWidth / 64,
+          sh = sprite.naturalHeight / 64
+        ctx.drawImage(
+          sprite,
+          x - sw / 2 + (n === 'factory-3' ? 2 : 1.5),
+          y - sh / 2 - (n === 'factory-3' ? 0.09375 : 0),
+          sw,
+          sh,
+        )
+      } else icon(n, x, y, r)
+      return
+    }
+    if (n.endsWith('splitter') || n.includes('underground-belt') || n === 'pipe-to-ground') {
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(((d - 4) * Math.PI) / 8)
-      ctx.drawImage(
-        artwork(n),
-        -0.5,
-        n.endsWith('splitter') ? -1 : -0.5,
-        1,
-        n.endsWith('splitter') ? 2 : 1,
-      )
+      const splitter = n.endsWith('splitter')
+      const img = artwork(n, imageReady)
+      if (img) ctx.drawImage(img, -0.5, splitter ? -1 : -0.5, 1, splitter ? 2 : 1)
+      else icon(n, 0, 0, 1)
       ctx.restore()
-    } else ctx.drawImage(artwork(n), x - w / 2, y - h / 2, w, h)
+    } else {
+      if (w !== h)
+        box(x - w / 2 + 0.04, y - h / 2 + 0.04, w - 0.08, h - 0.08, 0.11, '#354250', '#738595')
+      icon(n, x, y, r)
+    }
     if (n === 'electric-mining-drill') {
       const [dx, dy] = points[q]
       arrow(x + dx * 1.21, y + dy * 1.21, d, '#ffcc65', 0.37)
     }
     if (view.alt && e.recipe && view.scale * r > 9) {
-      const size = Math.min(1.74, r * 0.57)
-      box(x - size / 2, y - size / 2, size, size, 0.16, '#111b27', '#080f18', 0.06)
+      const size = Math.min(1.74, r * 0.48)
+      box(x - size / 2, y - size / 2, size, size, 0.16, '#111821d9', '#080f18cc', 0.055)
       icon(e.recipe, x, y, size)
     }
     if (
@@ -339,10 +383,15 @@ export function renderer(canvas, getScene) {
           belts.set(e.position.x + ',' + e.position.y, Math.floor((e.direction || 0) / 4))
         if (e.name === 'pipe' || e.name === 'pipe-to-ground' || e.name === 'pump')
           occupied.add(e.position.x + ',' + e.position.y)
-        if (['chemical-plant', 'storage-tank', 'oil-refinery'].includes(e.name)) {
-          const a = rect(e)
-          for (let i = 0.5; i < a.w; i++)
-            for (let j = 0.5; j < a.h; j++) occupied.add(a.x + i + ',' + (a.y + j))
+        // Join pipes only at fluid ports.
+        if (e.name === 'chemical-plant' || e.name === 'oil-refinery' || e.name === 'storage-tank') {
+          const dir = Math.floor((e.direction || 0) / 4) % 4
+          const [dx, dy] = points[dir]
+          const taps = fluidTaps[e.recipe === 'basic-oil-processing' ? e.recipe : e.name]
+          for (const [side, reach] of taps)
+            occupied.add(
+              e.position.x + dx * reach - dy * side + ',' + (e.position.y + dy * reach + dx * side),
+            )
         }
       }
 
@@ -383,7 +432,15 @@ export function renderer(canvas, getScene) {
           const ids = [id].flat()
           const w = 1.22 * scale,
             h = w * ids.length
-          box(x - w / 2, y - h / 2, w, h, 0.24 * scale, '#151e27', '#536475')
+          box(
+            x - w / 2,
+            y - h / 2,
+            w,
+            h,
+            0.24 * scale,
+            ids.includes('coal') ? '#768592' : '#151e27',
+            '#536475',
+          )
           ids.forEach((n, i) => icon(n, x, y - h / 2 + (i + 0.5) * w, scale))
           const d = dx < 0 ? 4 : dx > 0 ? 12 : dy < 0 ? 8 : 0
           arrow(x - dx * 0.86, y - dy * 0.86, output ? d + 8 : d, '#d6e0ea', 0.19)
