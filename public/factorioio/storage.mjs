@@ -1,0 +1,151 @@
+import { bounds, empty, pages, starter, version } from './core.mjs'
+import { buildLine, parseGoal } from './goals.mjs'
+import { productionSummary } from './rates.mjs'
+
+const prefix = 'rjw.factorio.v1.'
+export const newId = () => crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+export const get = (key) => localStorage.getItem(prefix + key)
+export function set(key, value) {
+  if (value === null) localStorage.removeItem(prefix + key)
+  else localStorage.setItem(prefix + key, value)
+}
+
+// A quota error writing the index must not strand a partial save or replace a good draft.
+function commit(changes) {
+  const previous = []
+  try {
+    for (const [key, value] of changes) {
+      const old = get(key)
+      if (old === value) continue
+      set(key, value)
+      previous.push([key, old])
+    }
+  } catch (error) {
+    for (const [key, value] of previous.reverse()) set(key, value)
+    throw error
+  }
+}
+
+export function newBook(name, sheets = [empty('Page 1')]) {
+  return {
+    blueprint_book: {
+      item: 'blueprint-book', label: name, version, active_index: 0,
+      blueprints: sheets.map((sheet, index) => ({ ...sheet, index })),
+    },
+  }
+}
+
+function defaults() {
+  const target = '50 red chips/min'
+  const red = empty('Red circuits')
+  Object.assign(red.blueprint, buildLine(parseGoal(target)))
+  return [
+    { root: starter(), page: 0, preferences: {} },
+    { root: newBook('Starter book', [starter(), red]), page: 0, preferences: { goals: { 1: target } } },
+  ]
+}
+
+export function describe({ root, preferences }, page) {
+  const sheets = pages(root)
+  const book = page == null && !!root.blueprint_book
+  const first = sheets[page ?? 0]
+  const subject = book ? root.blueprint_book : first
+  const { w, h } = bounds(first)
+  const counts = new Map()
+  for (const sheet of book ? sheets : [first]) {
+    for (const { name } of sheet.entities || []) {
+      if (/^(assembling-machine-\d+|.*-furnace|chemical-plant|oil-refinery|pumpjack|.*-mining-drill|lab)$/.test(name))
+        counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+  }
+  const summary = book ? null : productionSummary(root, page ?? 0, preferences)
+  return {
+    name: subject.label || (page != null ? 'Page ' + (page + 1) : book ? 'Untitled book' : 'Untitled blueprint'),
+    icon: subject.icons?.[0]?.signal?.name || (book ? 'blueprint-book' : summary.icon || 'blueprint'),
+    book,
+    pages: book ? sheets.length : 1,
+    out: book ? sheets.length + (sheets.length === 1 ? ' page' : ' pages') : w ? summary.out : 'Empty',
+    item: summary?.item,
+    machines: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 2),
+    size: [w, h],
+  }
+}
+
+function index() {
+  const entries = JSON.parse(get('index') || '{}')
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw Error('Invalid library index.')
+  return entries
+}
+
+export function read(id) {
+  const doc = JSON.parse(get(id))
+  if (!doc?.root || !pages(doc.root).length) throw Error('Draft unavailable.')
+  doc.page ??= 0
+  doc.preferences ??= {}
+  return doc
+}
+
+export function list(backfill = false) {
+  const entries = index()
+  let changed = false
+  const rows = []
+  for (const [id, entry] of Object.entries(entries)) {
+    if (!entry || typeof entry !== 'object') continue
+    if (backfill && !entry.machines) {
+      try {
+        Object.assign(entry, describe(read(id)))
+        changed = true
+      } catch {
+        // A missing or invalid draft must not hide healthy neighbors.
+      }
+    }
+    rows.push({ ...entry, id })
+  }
+  if (changed) {
+    try {
+      set('index', JSON.stringify(entries))
+    } catch {
+      // Summaries can still be shown in a full browser profile.
+    }
+  }
+  return rows.sort((a, b) => b.time - a.time)
+}
+
+export function write(id, doc, current = false) {
+  const entries = index()
+  const entry = { ...describe(doc), time: Date.now() }
+  entries[id] = entry
+  const changes = [[id, JSON.stringify(doc)], ['index', JSON.stringify(entries)]]
+  if (current) changes.push(['last', id])
+  commit(changes)
+  return { ...entry, id }
+}
+
+export function remove(id) {
+  const entries = index()
+  const saved = { id, entry: entries[id], data: get(id) }
+  delete entries[id]
+  const changes = [[id, null], ['index', JSON.stringify(entries)]]
+  if (get('last') === id) changes.push(['last', null])
+  commit(changes)
+  return saved
+}
+
+export function restore({ id, entry, data }) {
+  const entries = index()
+  entries[id] = entry
+  commit([[id, data], ['index', JSON.stringify(entries)]])
+}
+
+export function seed(requested = false) {
+  if (!requested && get('seeded')) return
+  const entries = index()
+  if (Object.keys(entries).length) return set('seeded', '1')
+  const time = Date.now()
+  const changes = defaults().map((doc, i) => {
+    const id = newId()
+    entries[id] = { ...describe(doc), time: time - 1 + i }
+    return [id, JSON.stringify(doc)]
+  })
+  commit([...changes, ['index', JSON.stringify(entries)], ['seeded', '1']])
+}

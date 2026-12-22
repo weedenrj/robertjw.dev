@@ -24,6 +24,7 @@ import { renderer } from './render.mjs'
 import { itemIcon as img } from './art.mjs'
 import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
+import * as store from './storage.mjs'
 
 const startTitle = document.title
 const $ = (s) => document.querySelector(s),
@@ -79,7 +80,6 @@ const selection = new Set()
 let back = [],
   forward = [],
   histories = new Map()
-const storage = 'rjw.factorio.v1.'
 let grid,
   preferences = {},
   loadingPlan = false
@@ -98,9 +98,7 @@ const getScene = () => ({
   spotlight,
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
-let timer,
-  saver,
-  index = {}
+let timer, saver
 function toast(text) {
   clearTimeout(timer)
   $('#notice').textContent = text
@@ -113,18 +111,7 @@ function save() {
   clearTimeout(saver)
   if (!root) return false
   try {
-    const data = JSON.stringify({ root, page, preferences })
-    const entries = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-    entries[docId] = {
-      name: nameOf(),
-      time: Date.now(),
-      book: !!root.blueprint_book,
-      pages: pages(root).length,
-    }
-    localStorage.setItem(storage + docId, data)
-    localStorage.setItem(storage + 'index', JSON.stringify(entries))
-    localStorage.setItem(storage + 'last', docId)
-    index = entries
+    store.write(docId, { root, page, preferences }, true)
     unsaved = false
     $('#saved').dataset.state = 'saved'
     $('#saved').textContent = 'Saved'
@@ -320,7 +307,7 @@ function startScreen() {
   $('#notice').hidden = true
   document.title = startTitle
   try {
-    localStorage.removeItem(storage + 'last')
+    store.set('last', null)
   } catch {}
   $('#startGoal').fill()
   $('#startProblem').hidden = true
@@ -328,10 +315,7 @@ function startScreen() {
   $('#startGoal .pick').focus({ preventScroll: true })
 }
 
-function newId() {
-  return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
-}
-function openDoc(doc, id = newId(), i = 0, settings = {}) {
+function openDoc(doc, id = store.newId(), i = 0, settings = {}, saved = false) {
   if (
     root &&
     unsaved &&
@@ -345,7 +329,7 @@ function openDoc(doc, id = newId(), i = 0, settings = {}) {
   delete $('#saved').dataset.state
   // A new blank canvas becomes a saved draft on the first edit.
   designPreview = undefined
-  docId = id ?? newId()
+  docId = id ?? store.newId()
   preferences = settings
   root = doc
   histories = new Map()
@@ -356,7 +340,11 @@ function openDoc(doc, id = newId(), i = 0, settings = {}) {
   for (const id of ['#menu', '#copyMenu']) if ($(id).matches(':popover-open')) $(id).hidePopover()
   setupBook(pages(doc))
   switchPage(i, false)
-  if (id !== null) save()
+  if (saved) {
+    try {
+      store.set('last', id)
+    } catch {}
+  } else if (id !== null) save()
   return true
 }
 function switchPage(i, persist = true) {
@@ -382,10 +370,13 @@ function switchPage(i, persist = true) {
   fit()
   if (persist) dirty()
 }
-function load(id) {
-  const data = JSON.parse(localStorage.getItem(storage + id))
-  if (!data) throw Error('Draft missing')
-  openDoc(data.root, id, data.page, data.preferences || {})
+function load(id, at) {
+  if (id === docId) {
+    if (at != null && at !== page) switchPage(at)
+    return true
+  }
+  const data = store.read(id)
+  return openDoc(data.root, id, at ?? data.page, data.preferences, true)
 }
 function mode(next, source = null) {
   brush = source
@@ -662,7 +653,7 @@ function panelStarts(goal) {
   if (compact.matches) return !!goal && !(bp.entities?.length || bp.tiles?.length)
   let closed
   try {
-    closed = localStorage.getItem(storage + 'panel') === 'closed'
+    closed = store.get('panel') === 'closed'
   } catch {}
   return !!goal || (!closed && !!(bp.entities?.length || bp.tiles?.length))
 }
@@ -675,7 +666,7 @@ function panel(on, remember = true) {
   }
   if (remember && !compact.matches)
     try {
-      localStorage.setItem(storage + 'panel', on ? 'open' : 'closed')
+      store.set('panel', on ? 'open' : 'closed')
     } catch {}
   resize()
   if (autoFit && (bp.entities?.length || bp.tiles?.length)) fit()
@@ -851,6 +842,7 @@ async function example(sample) {
   return decode(await response.text())
 }
 function startLibrary() {
+  flush()
   modal('Library', '<div class="scroll" id="startFiles"></div>')
   shelf($('#startFiles'))
 }
@@ -867,10 +859,7 @@ function recent() {
   const box = $('#recent')
   let docs = []
   try {
-    index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-    docs = Object.entries(index)
-      .sort((a, b) => b[1].time - a[1].time)
-      .slice(0, 3)
+    docs = store.list().slice(0, 3)
   } catch {
     /* storage unavailable */
   }
@@ -878,27 +867,22 @@ function recent() {
   box.innerHTML =
     '<div class="line"><h2>Continue</h2></div><div class="list">' +
     docs
-      .map(([, d], i) =>
-        row(d.book ? 'blueprint-book' : 'blueprint', d.name, draftNote(d), 'data-recent="' + i + '"'),
+      .map((d, i) =>
+        row(d.icon || (d.book ? 'blueprint-book' : 'blueprint'), d.name, draftNote(d), 'data-recent="' + i + '"'),
       )
       .join('') +
     '</div>'
   for (const b of box.querySelectorAll('[data-recent]'))
     b.onclick = () => {
       try {
-        load(docs[b.dataset.recent][0])
+        load(docs[b.dataset.recent].id)
       } catch {
         toast('Draft unavailable. Reopen the library.')
       }
     }
 }
 function shelf(list) {
-  try {
-    index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-  } catch {
-    /* storage unavailable */
-  }
-  const docs = Object.entries(index).sort((a, b) => b[1].time - a[1].time)
+  const docs = store.list().map((entry) => [entry.id, entry])
   list.innerHTML =
     (docs.length ? '' : '<p>Your library is empty.</p>') +
     docs
@@ -942,11 +926,7 @@ function shelf(list) {
       $('#confirm').onclick = () => {
         dialog.close()
         try {
-          const latest = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-          delete latest[id]
-          localStorage.setItem(storage + 'index', JSON.stringify(latest))
-          localStorage.removeItem(storage + id)
-          index = latest
+          store.remove(id)
         } catch {
           return toast('Could not delete this draft.')
         }
@@ -1872,15 +1852,15 @@ resize()
 const params = new URLSearchParams(location.search)
 function resume() {
   try {
-    index = JSON.parse(localStorage.getItem(storage + 'index') || '{}')
-    const last = localStorage.getItem(storage + 'last')
+    store.seed()
+    const last = store.get('last')
     if (last && !params.has('plan') && !params.has('goal')) {
-      const saved = JSON.parse(localStorage.getItem(storage + last))
+      const saved = store.read(last)
       if (
         shouldResume(last, saved?.root) ||
         (saved?.root && saved.preferences?.goals?.[saved.page])
       )
-        openDoc(saved.root, last, saved.page, saved.preferences)
+        openDoc(saved.root, last, saved.page, saved.preferences, true)
     }
   } catch {
     // The start screen still works when browser storage is blocked.
@@ -1912,20 +1892,16 @@ async function openLinkedPlan() {
     const serialized = JSON.stringify(plan)
     let match,
       settings = {}
-    for (const id of Object.keys(index)) {
-      if (
-        !index[id].name ||
-        index[id].name !== (plan.blueprint_book?.label || plan.blueprint?.label)
-      )
-        continue
-      const data = id === docId ? root : JSON.parse(localStorage.getItem(storage + id))?.root
-      if (JSON.stringify(data) === serialized) {
-        match = id
-        settings =
-          id === docId
-            ? preferences
-            : JSON.parse(localStorage.getItem(storage + id))?.preferences || {}
+    for (const entry of store.list()) {
+      if (entry.name !== (plan.blueprint_book?.label || plan.blueprint?.label)) continue
+      try {
+        const saved = store.read(entry.id)
+        if (JSON.stringify(saved.root) !== serialized) continue
+        match = entry.id
+        settings = saved.preferences
         break
+      } catch {
+        // Ignore a damaged draft while looking for the disk copy.
       }
     }
     openExample(sample, plan, match, Number.isInteger(start) ? start : 0, settings)
