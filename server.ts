@@ -1,9 +1,9 @@
 import { realpath } from 'node:fs/promises'
-import { watch } from 'node:fs'
-import { blueprintPage } from './beltprint'
+import { mkdirSync, watch } from 'node:fs'
 
 const dev = Bun.argv.includes('--dev')
 const root = await realpath(import.meta.dir + '/public')
+const designs = import.meta.dir + '/designs'
 const redirects = new Map([
   ['/index.html', '/'],
   ['/resume/index.html', '/resume/'],
@@ -55,8 +55,10 @@ const server = Bun.serve({
     if (['/factorioio', '/factorioio/', '/factorioio/index.html', '/beltprint/'].includes(path)) {
       return Response.redirect('/beltprint' + url.search, 308)
     }
-    if (path === '/beltprint/blueprints' || path.startsWith('/beltprint/blueprints/')) {
-      return blueprintPage(path)
+    if (dev && /^\/__designs\/[\w-]+\.txt$/.test(path)) {
+      const file = await realpath(designs + path.slice('/__designs'.length)).catch(() => null)
+      if (file?.startsWith(designs + '/')) return new Response(Bun.file(file))
+      return new Response('Design not found', { status: 404 })
     }
     if (path === '/beltprint') path = '/factorioio/index.html'
     if (path.endsWith('/')) path += 'index.html'
@@ -91,6 +93,10 @@ const server = Bun.serve({
 })
 
 if (dev) {
+  mkdirSync(designs, { recursive: true })
+  watch(designs, (_, file) => {
+    if (file?.endsWith('.txt')) server.publish('changes', '/__designs/' + file)
+  })
   watch(root, { recursive: true }, (_, file) => {
     if (file) server.publish('changes', '/' + file)
   })

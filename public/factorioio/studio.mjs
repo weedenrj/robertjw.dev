@@ -1,6 +1,5 @@
 import {
   empty,
-  starter,
   shouldResume,
   decode,
   encode,
@@ -25,7 +24,6 @@ import { renderer } from './render.mjs'
 import { itemIcon as img } from './art.mjs'
 import { recipes, chemical, refining, materials } from './inventory.mjs'
 import { glyph } from './icons.mjs'
-import { library } from './library.mjs'
 
 const startTitle = document.title
 const $ = (s) => document.querySelector(s),
@@ -140,7 +138,7 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = true
   }
 })
-// Show the exterior and individual floors together for workshop factory books.
+// Show the exterior and individual floors together for saved factory books.
 function setupBook(list) {
   const book = !!root.blueprint_book
   const views = $('#factoryViews')
@@ -566,8 +564,7 @@ if (window.updates) {
   })
 }
 async function example(sample) {
-  if (sample.name === 'Green-circuits') return starter()
-  const response = await fetch(new URL('./blueprints/' + sample.name + '.txt', import.meta.url))
+  const response = await fetch('/__designs/' + sample.name + '.txt')
   if (!response.ok) throw Error('Blueprint unavailable')
   return decode(await response.text())
 }
@@ -583,7 +580,7 @@ function shelf(list) {
   }
   const docs = Object.entries(index).sort((a, b) => b[1].time - a[1].time)
   list.innerHTML =
-    (docs.length ? '<h3>My blueprints</h3>' : '') +
+    (docs.length ? '' : '<p>Your library is empty.</p>') +
     docs
       .map(
         ([id, d], i) =>
@@ -599,9 +596,7 @@ function shelf(list) {
           glyph('trash', 15) +
           '</button></div>',
       )
-      .join('') +
-    '<h3>From the workshop</h3>' +
-    library.map(({ title, icon }, i) => row(icon, title, '', 'data-example="' + i + '"')).join('')
+      .join('')
   for (const b of list.querySelectorAll('[data-draft]'))
     b.onclick = () => {
       const id = docs[b.dataset.draft][0]
@@ -642,17 +637,7 @@ function shelf(list) {
         } else startLibrary()
       }
     }
-  for (const b of list.querySelectorAll('[data-example]'))
-    b.onclick = async () => {
-      try {
-        const sample = library[b.dataset.example]
-        const plan = await example(sample)
-        if (!b.isConnected || !dialog.open) return
-        openExample(sample, plan)
-      } catch (e) {
-        toast(e.message)
-      }
-    }
+
 }
 function modal(title, body) {
   $('#modal').innerHTML =
@@ -1516,8 +1501,11 @@ async function openLinkedPlan() {
   }
   const initial = root
   const localFile = window.updates && /^[\w-]+$/.test(key)
-  const sample = localFile ? { name: key } : library.find((f) => f.name === key)
-  if (!sample) return toast('Blueprint unavailable')
+  if (!localFile) {
+    history.replaceState(null, '', location.pathname)
+    return toast('That design is no longer hosted here. Start from a target or import a string.')
+  }
+  const sample = { name: key }
   loadingPlan = true
   $('#quickCopy').disabled = true
   try {

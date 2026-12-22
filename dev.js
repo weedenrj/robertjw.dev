@@ -7,7 +7,7 @@ updates.onmessage = async ({ data: path }) => {
     }
     return
   }
-  const design = path.match(/^\/factorioio\/blueprints\/([\w-]+)\.txt$/)
+  const design = path.match(/^\/__designs\/([\w-]+)\.txt$/)
   if (design) {
     const response = await fetch(path, { cache: 'no-store' })
     if (response.ok) window.dispatchEvent(new CustomEvent('blueprint', {

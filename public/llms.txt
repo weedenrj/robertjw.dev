@@ -43,10 +43,7 @@ Robert takes on defined projects alongside his full-time role as a Staff Softwar
 ## Beltprint
 
 - [Beltprint](https://www.robertjw.dev/beltprint) is Robert Weeden’s free, open-source Factorio 2.x blueprint editor and production calculator, formerly called Factorio IO. Players can set a production target, estimate ingredient rates and machine counts, edit layouts and export blueprint strings or books to Factorio. Drafts stay in the browser.
-- [Blueprint library](https://www.robertjw.dev/beltprint/blueprints) includes individual layouts, connection notes, downloads and editor links. Some designs require Factorissimo 3.
-- [Stone brick factory](https://www.robertjw.dev/beltprint/blueprints/brick-small) uses 24 electric furnaces to process up to 30 stone per second.
-- [Twin science factories](https://www.robertjw.dev/beltprint/blueprints/science-four) target 90 packs per minute each for automation, logistic, chemical and military science.
-- [Workshop notes](https://www.robertjw.dev/factorioio/README.md) document controls, rate assumptions, measured throughput and setup instructions.
+- [Editor guide](https://www.robertjw.dev/factorioio/README.md) covers production estimates, keyboard controls and exporting saved designs.
 
 ## Writing
 

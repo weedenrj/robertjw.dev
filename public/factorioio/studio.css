@@ -802,13 +802,6 @@ textarea {
   color: #b8c5d6;
   text-wrap: balance;
 }
-.workshop-link {
-  margin: 26px 0 0;
-}
-.workshop-link a {
-  color: var(--gold);
-  text-underline-offset: 4px;
-}
 
 #calculator {
   padding-top: 9px;
