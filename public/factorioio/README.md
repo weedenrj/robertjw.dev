@@ -14,6 +14,10 @@ Rates use base recipes without modules or beacons. They assume full power and wo
 
 ## Workshop
 
+[Stone bricks · Small factory](https://robertjw.dev/factorioio?plan=Brick-small) fits beneath the two-exit mine rotated to face south. Use **Copy book**. Match the Outside page to the final two belts and the pole on their right. Connect power and place [Inside](https://robertjw.dev/factorioio?plan=Brick-small&page=2) on the two rightmost north and south ports of Factory 1. The north pair takes stone. On the south pair, bricks leave on the left and coal enters on the right.
+
+Both mine exits share 30 stone/s before the last splitter. The 24 steel furnaces use 0.54 coal/s at capacity. In isolated Factorio 2.1.28 tests with Factorissimo 3.12.5, the plant averaged 900 bricks/min at full feed and 480/min with 32 active drills at base speed. Both measurements cover the final six minutes of eight. Use **32 drills** in I/O to compare that supply with the 450 bricks/min needed by twin science.
+
 [Steel · Small factory](https://robertjw.dev/factorioio?plan=Steel-small) fits 48 steel furnaces in a Factory 1. Power it outside and align the two upper west ports. W1 takes 30 iron plates/s across both lanes of a red belt. W2 takes 1.08 coal/s. E3 delivers 6 steel plates/s. Prioritize the top west belt of twin science and return spare steel to the bus.
 
 A 20-minute test in Factorio 2.1.28 with Factorissimo 3.12.5 delivered 3,600 steel plates over the final ten minutes and averaged 0.43 MW of electricity. At 9.375 iron plates/s, a second test delivered 1,126 steel over the same interval. Twin science uses 112.5 steel/min plus 22.5 iron plates/s directly, so even that lower rate needs more than one red belt of iron across both builds.

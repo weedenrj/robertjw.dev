@@ -85,6 +85,7 @@ const getScene = () => ({
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
 const library = [
+  ['Brick-small', 'Stone bricks · Small factory', 'stone-brick'],
   ['Steel-small', 'Steel · Small factory · 360/min', 'steel-plate'],
   ['Science-four', 'Twin science · 90/min each', 'blueprint-book'],
   ['Research-165', 'Research · 165 labs', 'lab'],
@@ -151,7 +152,7 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = true
   }
 })
-// Keep both interiors one click away on the paired factory layouts.
+// Show the exterior and individual floors together for workshop factory books.
 function setupBook(list) {
   const book = !!root.blueprint_book
   const views = $('#factoryViews')

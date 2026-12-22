@@ -125,19 +125,33 @@ export function production(root, bp, settings = {}) {
     }
   }
   const steelPerSet = 1.25
-  if (bp.label === 'Steel | Small factory') {
-    const furnaces = bp.entities?.filter((e) => e.name === 'steel-furnace').length || 0
-    // 16 seconds at speed 2. Each cycle burns 8 s × 90 kW out of 4 MJ per coal.
-    const cap = min(furnaces / 8, 30 / 5)
+  const bricksPerSet = 5
+  const brickFloor =
+    bp.label === 'Site | Stone to brick'
+      ? book.find((p) => p.label === 'Brick | Small factory')
+      : bp.label === 'Brick | Small factory'
+        ? bp
+        : null
+  if (brickFloor || bp.label === 'Steel | Small factory') {
+    const furnaces =
+      (brickFloor || bp).entities?.filter((e) => e.name === 'steel-furnace').length || 0
+    // Steel furnaces run at speed 2 and burn 90 kW. Each coal supplies 4 MJ.
+    const seconds = brickFloor ? 1.6 : 8
+    const cost = brickFloor ? 2 : 5
+    // Both mine exits share one upstream red belt.
+    const cap = min(furnaces / seconds, 30 / cost)
     return model(
-      'steel',
-      'Steel plates',
-      'steel-plate',
+      brickFloor ? 'brick' : 'steel',
+      brickFloor ? 'Stone bricks' : 'Steel plates',
+      brickFloor ? 'stone-brick' : 'steel-plate',
       cap,
-      [field('Iron plates', 5), field('Coal', 0.18)],
+      [
+        field(brickFloor ? 'Stone (both belts)' : 'Iron plates', cost),
+        field('Coal', (seconds * 90) / 4000),
+      ],
       {
         details: (rate) => {
-          const spare = rate * 60 - 90 * steelPerSet
+          const spare = rate * 60 - 90 * (brickFloor ? bricksPerSet : steelPerSet)
           return [
             ['Steel furnaces', furnaces, ''],
             [spare < 0 ? 'Science shortfall' : 'After twin science', Math.abs(spare), '/min'],
@@ -170,7 +184,7 @@ export function production(root, bp, settings = {}) {
       field('Copper plates', 1.5),
       field('Iron plates', 15),
       field('Coal', 5),
-      field('Stone bricks', 5),
+      field('Stone bricks', bricksPerSet),
       field('Red chips', 1.5),
       field('Sulfur', 0.5),
       field('Green chips', 1),

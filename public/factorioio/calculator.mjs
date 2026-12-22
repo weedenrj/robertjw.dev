@@ -94,7 +94,8 @@ export function showRates({
   const four =
     root.blueprint_book?.blueprints?.length === 3 &&
     root.blueprint_book.blueprints.some((p) => p.blueprint?.label === 'Site | Twin science')
-  const key = four ? 'four' : twins ? 'pair' : 'page' + page
+  const brick = bp.label === 'Site | Stone to brick' || bp.label === 'Brick | Small factory'
+  const key = four ? 'four' : twins ? 'pair' : brick ? 'brick' : 'page' + page
   const prefs = (preferences[key] ??= {})
   const model = production(root, bp, prefs)
   const rerender = () =>
@@ -164,6 +165,7 @@ export function showRates({
       .join('') +
     '<div class="presets">' +
     (supportsField ? '<button id="field">37.8 crude/s</button>' : '') +
+    (brick ? '<button id="quarry">32 drills</button>' : '') +
     '<button id="resetRate">' +
     (research ||
     (four && model.mode !== 'bus') ||
@@ -202,6 +204,7 @@ export function showRates({
         ? 'One set uses all four colors. Allow 16 MW for both buildings.'
         : 'Oil estimate for red chips and sulfur. Assumes all gas goes to science.',
     research: '',
+    brick: 'Two stone per brick. Mine exits share 30 stone/s. Twin science uses 450 bricks/min.',
     steel: 'Each plate uses 5 iron and 0.18 coal. Twin science takes 112.5 steel/min.',
     plastic: 'Basic oil. All gas goes to plastic.',
     mine:
@@ -278,6 +281,14 @@ export function showRates({
     save()
   }
   el('#resetRate').onclick = () => reset(crude)
+  if (brick)
+    el('#quarry').onclick = () => {
+      // 32 electric drills at base speed. Include enough coal for that feed.
+      const stone = 32 * 0.5
+      prefs.values = [stone, (stone / 2) * 0.036]
+      rerender()
+      save()
+    }
   if (model.switchOil) {
     el('#plastic').onclick = () => crude && reset(false)
     el('#crude').onclick = () => !crude && reset(true, true)

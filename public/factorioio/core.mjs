@@ -161,6 +161,12 @@ export async function decode(text) {
 }
 
 export function factoryViews(list) {
+  if (
+    list.length === 2 &&
+    list[0].label === 'Site | Stone to brick' &&
+    list[1].label === 'Brick | Small factory'
+  )
+    return ['Outside', 'Inside']
   if (list.length !== 3) return null
   const [a, b, site] = list.map((p) => p.label)
   if (site === 'Site | Twin science' && a === 'A | Red + green' && b === 'B | Blue + military')
@@ -265,6 +271,18 @@ export function ports(bp) {
     )
     add(42.5, 24.5, ['military-science-pack', 'chemical-science-pack'], 'right', true, 0.87, -0.62)
     add(42.5, 25.5, ['automation-science-pack', 'logistic-science-pack'], 'right', true, 0.87, 0.62)
+  }
+  if (bp.label === 'Site | Stone to brick' && b.w === 8 && b.h === 13) {
+    add(5.5, 0.5, 'stone', 'top', false, 0.77)
+    add(6.5, 0.5, 'stone', 'top', false, 0.77)
+    add(5.5, 12.5, 'stone-brick', 'bottom', true, 0.77)
+    add(6.5, 12.5, 'coal', 'bottom', false, 0.77)
+  }
+  if (bp.label === 'Brick | Small factory' && b.w === 16 && b.h === 32) {
+    add(11.5, 0.5, 'stone', 'top')
+    add(15.5, 0.5, 'stone', 'top')
+    add(11.5, 31.5, 'stone-brick', 'bottom', true)
+    add(15.5, 31.5, 'coal', 'bottom')
   }
   if (bp.label === 'Steel | Small factory' && b.w === 32 && b.h === 23) {
     add(0.5, 2.5, 'iron-plate')
