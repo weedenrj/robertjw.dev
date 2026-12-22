@@ -602,4 +602,5 @@ export function showLibrary(editor) {
   render()
   resize.observe(layout)
   reveal()
+  if (editor.message) status(editor.message)
 }

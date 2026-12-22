@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises'
+import { readdir, realpath } from 'node:fs/promises'
 import { mkdirSync, watch } from 'node:fs'
 
 const dev = Bun.argv.includes('--dev')
@@ -54,6 +54,12 @@ const server = Bun.serve({
 
     if (['/factorioio', '/factorioio/', '/factorioio/index.html', '/beltprint/'].includes(path)) {
       return Response.redirect('/beltprint' + url.search, 308)
+    }
+    if (dev && path === '/__designs') {
+      const files = await readdir(designs, { withFileTypes: true })
+      const names = files.filter(f => f.isFile() && /^[\w-]+\.txt$/.test(f.name))
+        .map(f => f.name.slice(0, -4)).sort()
+      return Response.json(names, { headers: { 'Cache-Control': 'no-store' } })
     }
     if (dev && /^\/__designs\/[\w-]+\.txt$/.test(path)) {
       const file = await realpath(designs + path.slice('/__designs'.length)).catch(() => null)

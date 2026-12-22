@@ -136,15 +136,35 @@ export function restore({ id, entry, data }) {
   commit([[id, data], ['index', JSON.stringify(entries)]])
 }
 
+function append(entries, docs, extra = []) {
+  const time = Date.now()
+  const changes = docs.map((doc, i) => {
+    const id = newId()
+    entries[id] = { ...describe(doc), time: time - docs.length + 1 + i }
+    return [id, JSON.stringify(doc)]
+  })
+  commit([...changes, ['index', JSON.stringify(entries)], ...extra])
+}
+
+// An explicit import keeps same-name edits and never resets an existing page or target.
+export function importDesigns(roots) {
+  const entries = index()
+  const missing = new Map(roots.map((root) => [JSON.stringify(root), root]))
+  for (const id of Object.keys(entries)) {
+    try {
+      missing.delete(JSON.stringify(read(id).root))
+    } catch {
+      // An unreadable draft is left untouched.
+    }
+  }
+  const docs = Array.from(missing.values(), (root) => ({ root, page: 0, preferences: {} }))
+  if (docs.length) append(entries, docs)
+  return docs.length
+}
+
 export function seed(requested = false) {
   if (!requested && get('seeded')) return
   const entries = index()
   if (Object.keys(entries).length) return set('seeded', '1')
-  const time = Date.now()
-  const changes = defaults().map((doc, i) => {
-    const id = newId()
-    entries[id] = { ...describe(doc), time: time - 1 + i }
-    return [id, JSON.stringify(doc)]
-  })
-  commit([...changes, ['index', JSON.stringify(entries)], ['seeded', '1']])
+  append(entries, defaults(), [['seeded', '1']])
 }

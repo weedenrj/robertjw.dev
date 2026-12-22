@@ -809,9 +809,9 @@ function row(item, text, sub = '', extra = '') {
 }
 // Only follow the disk copy while the editor still shows the original design.
 let designPreview
-function openExample(sample, plan, id, start, settings) {
+function openDesign(name, plan, id, start, settings) {
   if (openDoc(plan, id, start, settings) && window.updates) {
-    designPreview = { name: sample.name, id: docId, original: JSON.stringify(root) }
+    designPreview = { name, id: docId, original: JSON.stringify(root) }
   }
 }
 if (window.updates) {
@@ -831,7 +831,7 @@ if (window.updates) {
       const plan = await decode(text)
       if (designPreview !== current) return
       if (!clean()) return toast('File changed. Reopen the design to keep your draft separate.')
-      openExample(current, plan, docId, page, preferences)
+      openDesign(current.name, plan, docId, page, preferences)
     } catch (error) {
       toast(error.message)
     }
@@ -842,14 +842,37 @@ if (window.updates) {
     history.replaceState(null, '', '?' + query)
   })
 }
-async function example(sample) {
-  const response = await fetch('/__designs/' + sample.name + '.txt')
+async function readDesign(name) {
+  const response = await fetch('/__designs/' + name + '.txt', { cache: 'no-store' })
   if (!response.ok) throw Error('Blueprint unavailable')
   return decode(await response.text())
 }
-function startLibrary() {
+async function importLocalDesigns() {
+  history.replaceState(null, '', location.pathname)
+  try {
+    const response = await fetch('/__designs')
+    if (!response.ok) throw Error('Could not read the local designs folder.')
+    const names = await response.json()
+    const designs = []
+    for (const name of names) {
+      try {
+        designs.push(await readDesign(name))
+      } catch (error) {
+        throw Error(name + '.txt · ' + error.message)
+      }
+    }
+    const added = store.importDesigns(designs)
+    const skipped = names.length - added
+    const message = names.length ? added + ' added · ' + skipped + ' already in Library' : 'No local designs found.'
+    startLibrary(message)
+  } catch (error) {
+    toast(error.name === 'QuotaExceededError' ? 'Local storage is full. No designs imported.' : error.message)
+  }
+}
+function startLibrary(message) {
   flush()
   showLibrary({
+    message,
     currentId: docId,
     unsaved,
     open: load,
@@ -970,7 +993,7 @@ function naming(currentPage = false) {
 $('#editName').onclick = () => naming()
 $('#editPage').onclick = () => naming(true)
 $('#create').onclick = () => openDoc(empty('Untitled blueprint'), null)
-$('#library').onclick = startLibrary
+$('#library').onclick = () => startLibrary()
 $('#book').onclick = () => {
   const box = $('#pages')
   if (!box.hidden) return showPages(false)
@@ -1045,7 +1068,7 @@ function importDialog(input = '') {
   }
 }
 $('#import').onclick = $('#startImport').onclick = () => importDialog()
-$('#startLibrary').onclick = startLibrary
+$('#startLibrary').onclick = () => startLibrary()
 $('#startNew').onclick = () => openDoc(empty('Untitled blueprint'), null)
 $('#home').onclick = startScreen
 window.addEventListener('paste', (e) => {
@@ -1844,6 +1867,7 @@ window.onblur = () => {
 }
 resize()
 const params = new URLSearchParams(location.search)
+const importing = window.updates && params.get('import') === 'designs'
 function resume() {
   try {
     store.seed()
@@ -1852,7 +1876,7 @@ function resume() {
   }
   try {
     const last = store.get('last')
-    if (last && !params.has('plan') && !params.has('goal')) {
+    if (last && !importing && !params.has('plan') && !params.has('goal')) {
       const saved = store.read(last)
       if (
         shouldResume(last, saved?.root) ||
@@ -1865,6 +1889,7 @@ function resume() {
   }
 }
 async function openLinkedPlan() {
+  if (importing) return importLocalDesigns()
   const key = params.get('plan')
   if (!key) {
     const goal = parseGoal(params.get('goal') || '')
@@ -1880,11 +1905,10 @@ async function openLinkedPlan() {
     history.replaceState(null, '', location.pathname)
     return toast('That design is no longer hosted here. Start from a target or import a string.')
   }
-  const sample = { name: key }
   loadingPlan = true
   $('#quickCopy').disabled = true
   try {
-    const plan = await example(sample)
+    const plan = await readDesign(key)
     if (root !== initial || back.length || gesture || dialog.open || libraryWindow.open) return
     const start = Number(params.get('page') || 1) - 1
     const serialized = JSON.stringify(plan)
@@ -1906,7 +1930,7 @@ async function openLinkedPlan() {
         // Ignore a damaged draft while looking for the disk copy.
       }
     }
-    openExample(sample, plan, match, Number.isInteger(start) ? start : 0, settings)
+    openDesign(key, plan, match, Number.isInteger(start) ? start : 0, settings)
     history.replaceState(null, '', location.pathname)
   } catch (e) {
     toast(e.message)

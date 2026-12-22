@@ -5,8 +5,9 @@ description: Start the local Beltprint editor, calculate factory designs and che
 
 Run `bun dev` from the repo root. Use the printed port (normally 8765). Keep the server running during iteration.
 
-1. Open the requested design first. Use the user's screenshot, book or string to identify the page, orientation, footprint, available inputs and required exits. Check the editor guide in `public/factorioio/README.md` for measured rates and existing hookups.
+1. Open the requested design first. Use the user's screenshot, book or string to identify the page, orientation, footprint, available inputs and required exits. Check the editor guide in `public/factorioio/README.md` for controls. The original designs, hookup notes and measured rates are backed up in `~/Documents/Beltprint/Originals/` when available. Copy missing files into `designs/` before previewing them. Keep working edits separate from the originals.
    - For a local file `designs/Name.txt`, use `/beltprint?plan=Name&page=2`. Page numbers start at 1.
+   - To import the entire local folder on request, use `/beltprint?import=designs`. It skips exact matches and keeps edited versions. Use the single-file link above for hot reload.
    - `/beltprint?goal=50+red+chips%2Fmin` opens a production target.
    - Use Import for a supplied string. Keep private inputs outside the public tree.
 2. Work in items/s. For each recipe, multiply target output by ingredient quantity divided by output quantity. Divide target output by one machine's output/s and round machine count up. Check the installed capacity against supplied inputs, belt lanes, shared feeds, fluids, power and factory ports. State assumptions about machines, quality, modules and beacons. Separate theoretical capacity from measured throughput.
