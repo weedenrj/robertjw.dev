@@ -13,7 +13,6 @@ Robert takes on defined projects alongside his full-time role as a Staff Softwar
 - [Home](https://www.robertjw.dev/): Contract services, project inquiries, selected engineering work, and writing.
 - [Resume](https://www.robertjw.dev/resume/): Current experience summary and downloadable PDF resume.
 - [Vally](https://vallypro.com/): Marketing website for the outdoor business management platform Robert helps build.
-- [Vally help docs](https://help.vallypro.com/docs/): Setup guides, product documentation, and troubleshooting for Vally customers.
 
 ## Employment timeline
 
