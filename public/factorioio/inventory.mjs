@@ -1,20 +1,11 @@
-import { names } from './core.mjs'
+import { names, placementItem } from './core.mjs'
+import { recipes, fluids } from './base.mjs'
 
-export const recipes = [
-  ...new Set([
-    ...'copper-cable electronic-circuit advanced-circuit processing-unit iron-gear-wheel iron-stick engine-unit electric-engine-unit pipe automation-science-pack logistic-science-pack military-science-pack chemical-science-pack production-science-pack utility-science-pack low-density-structure flying-robot-frame construction-robot logistic-robot rail train-stop locomotive cargo-wagon fluid-wagon rocket-fuel satellite rocket-silo concrete refined-concrete landfill stone-wall gate repair-pack firearm-magazine piercing-rounds-magazine grenade explosive-rocket rocket cannon-shell gun-turret laser-turret car tank light-armor heavy-armor modular-armor power-armor speed-module productivity-module efficiency-module speed-module-2 efficiency-module-2 productivity-module-2 beacon centrifuge nuclear-reactor heat-exchanger steam-turbine heat-pipe small-lamp programmable-speaker constant-combinator decider-combinator arithmetic-combinator barrel'.split(
-      ' ',
-    ),
-    ...names.filter((n) => !n.startsWith('factory-')),
-  ]),
-]
-export const chemical =
-  'sulfur sulfuric-acid plastic-bar lubricant battery explosives heavy-oil-cracking light-oil-cracking solid-fuel-from-light-oil solid-fuel-from-heavy-oil solid-fuel-from-petroleum-gas'.split(
-    ' ',
-  )
-export const refining = ['basic-oil-processing', 'advanced-oil-processing', 'coal-liquefaction']
-export const materials =
-  'iron-plate copper-plate coal stone stone-brick steel-plate iron-ore copper-ore'.split(' ')
+const materials = new Set(['space-science-pack', 'pistol'])
+for (const { inputs, outputs } of recipes.values())
+  for (const id of [...Object.keys(inputs), ...Object.keys(outputs)])
+    if (!fluids.has(id)) materials.add(id)
+export const filterItems = [...materials].sort()
 
 // The wiki uses English display names. Never form network requests from arbitrary import text.
 const wikiNames = {
@@ -48,19 +39,16 @@ const imported =
 const icons = new Map()
 for (const name of new Set([
   ...names,
-  ...recipes,
+  ...recipes.keys(),
+  ...fluids.keys(),
   ...materials,
-  ...chemical,
-  ...refining,
-  'crude-oil',
-  'water',
-  'petroleum-gas',
   'blueprint',
   'blueprint-book',
   ...Object.keys(wikiNames),
   ...imported,
 ])) {
-  const file = wikiNames[name] || name[0].toUpperCase() + name.slice(1).replaceAll('-', '_')
+  const id = placementItem(name).replace(/^empty-(.+-barrel)$/, '$1')
+  const file = wikiNames[id] || id[0].toUpperCase() + id.slice(1).replaceAll('-', '_')
   icons.set(
     name,
     name.startsWith('factory-')

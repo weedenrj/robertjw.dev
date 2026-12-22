@@ -1,11 +1,12 @@
+import { parts } from './base.mjs'
 import { bounds, empty, pages, starter, validate } from './core.mjs'
 import { newBook } from './book.mjs'
 import { buildLine, parseGoal } from './goals.mjs'
 import { productionSummary } from './rates.mjs'
 
 const prefix = 'rjw.factorio.v1.'
-// Older library rows counted machine capacity even when a target's supply was limited.
-const rateVersion = 2
+// Refresh cached library rows when the calculation or default display unit changes.
+const rateVersion = 4
 export const newId = () => crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
 export const get = (key) => localStorage.getItem(prefix + key)
 export function set(key, value) {
@@ -65,7 +66,8 @@ export function describe({ root, preferences }, page) {
   const counts = new Map()
   for (const sheet of book ? sheets : [first]) {
     for (const { name } of sheet.entities || []) {
-      if (/^(assembling-machine-\d+|.*-furnace|chemical-plant|oil-refinery|pumpjack|.*-mining-drill|lab)$/.test(name))
+      const p = parts.get(name)
+      if (p?.categories || p?.mining || p?.lab || p?.boiler || (!p && /-furnace$|-mining-drill$/.test(name)))
         counts.set(name, (counts.get(name) ?? 0) + 1)
     }
   }

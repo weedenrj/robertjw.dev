@@ -5,7 +5,10 @@ import {
   pages,
   factoryViews,
   catalog,
-  names,
+  recipesFor,
+  placementItem,
+  directionOf,
+  facing,
   label,
   size,
   rect,
@@ -16,12 +19,15 @@ import {
   ports,
   spatialIndex,
 } from './core.mjs'
-import { parseGoal, goalText, goalItems, buildLine, linePorts } from './goals.mjs'
-import { showRates } from './calculator.mjs'
-import { isMine } from './rates.mjs'
+import { parseGoal, goalText, goalItems, buildLine, linePorts, minRate } from './goals.mjs'
+import { partDetails, showRates } from './calculator.mjs'
+import { craftBatch, formatRate, isMine } from './rates.mjs'
 import { renderer } from './render.mjs'
 import { itemIcon as img, esc } from './art.mjs'
-import { recipes, chemical, refining, materials } from './inventory.mjs'
+import { fluidNetwork } from './fluids.mjs'
+import { sources } from './processes.mjs'
+import { filterItems } from './inventory.mjs'
+import { parts, recipes, fluids, terrain } from './base.mjs'
 import { glyph } from './icons.mjs'
 import * as store from './storage.mjs'
 import { showLibrary } from './library.mjs'
@@ -68,6 +74,7 @@ let preview = [],
   marquee = null,
   mouse = null,
   annotations = null,
+  plumbing,
   showList = false,
   spotlight = null,
   summary = null
@@ -90,6 +97,7 @@ const getScene = () => ({
   erase: tool === 'erase',
   marquee,
   annotations,
+  plumbing,
   patch: bp && isMine(bp) && preferences.patch !== false,
   spotlight,
 })
@@ -169,8 +177,7 @@ function setupBook(list) {
     const button = document.createElement('button')
     const name = views?.[i] || p.label || 'Page ' + (i + 1)
     button.title = p.label || name
-    const icons =
-      views && i === 2 ? ['factory-2'] : pageIcons(p).slice(0, 2)
+    const icons = views && i === 2 ? ['factory-2'] : pageIcons(p).slice(0, 2)
     button.innerHTML = icons.map((id) => img(id, 20)).join('')
     const text = document.createElement('span')
     text.className = 'truncate'
@@ -221,7 +228,15 @@ function update() {
   $('#export').disabled = !(bp.entities?.length || bp.tiles?.length || root.blueprint_book)
   updateCopy()
   document.title = nameOf() + ' · Beltprint'
-  annotations = [...ports(bp), ...linePorts(bp)]
+  plumbing = fluidNetwork(bp.entities)
+  annotations = [...ports(bp), ...linePorts(bp), ...plumbing.labels]
+  const warning = $('#fluidWarning')
+  warning.hidden = !plumbing.mixed.size
+  warning.textContent = warning.hidden
+    ? ''
+    : 'Separate the highlighted connections for ' +
+      [...plumbing.mixed].map(label).join(' and ') +
+      '. Rates assume separate pipes.'
   rates()
   blank()
   inspect()
@@ -420,12 +435,28 @@ function setTool(next) {
   hint()
   blank()
 }
-const compass = ['north', 'east', 'south', 'west']
-function heading({ name, direction = 0 }) {
-  if (/assembling|pole|substation|chest|lab|furnace|solar|accumulator|lamp|radar|roboport|panel|factory/.test(name))
+const compass = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+]
+function heading(e) {
+  const { name } = e,
+    direction = directionOf(e)
+  if (terrain.has(name)) return 'paint floor'
+  if (
+    /assembling|pole|substation|chest|lab|furnace|solar|accumulator|lamp|radar|roboport|panel|factory/.test(
+      name,
+    )
+  )
     return ''
-  const q = Math.floor(direction / 4) % 4
-  return isArm(name) ? 'drops ' + compass[(q + 2) % 4] : 'facing ' + compass[q]
+  const q = Math.round(direction / 2) % 8
+  return isArm(name) ? 'drops ' + compass[(q + 4) % 8] : 'facing ' + compass[q]
 }
 function hint() {
   const text = {
@@ -435,7 +466,7 @@ function hint() {
     area: 'Drag across parts to select them',
   }[tool]
   $('#hint').hidden = tool === 'select'
-  $('#rotate').hidden = !brush
+  $('#rotate').hidden = !brush || terrain.has(brush.name)
   $('#flip').hidden = !brush?.name.endsWith('underground-belt')
   if (brush)
     $('#hintText').innerHTML =
@@ -497,19 +528,30 @@ function startGoal(goal) {
   openDoc(empty(label(title)), undefined, 0, { goals: { 0: text } })
 }
 // A target is an item and a rate. Choose both instead of typing a phrase.
-const firstTarget = { item: 'advanced-circuit', amount: 50, unit: 'min' }
+const firstTarget = { item: 'advanced-circuit', amount: 1, unit: 's' }
 function targetForm(form, verb, apply) {
   form.innerHTML =
     '<button type="button" class="pick outline" title="Choose what to make"></button>' +
-    '<label class="amount"><input name="amount" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" required aria-label="How many"></label>' +
+    '<select name="via" aria-label="Production method" hidden></select>' +
+    '<label class="amount"><input name="amount" type="number" inputmode="decimal" min="' +
+    minRate +
+    '" max="1000000" step="any" required aria-label="How many"></label>' +
     '<div class="rate-switch" role="group" aria-label="Rate"><button type="button" data-unit="min" title="Per minute">/min</button><button type="button" data-unit="s" title="Per second">/s</button></div>' +
     '<button class="primary">' +
     verb +
     '</button>'
   const goal = { ...firstTarget }
   const pick = form.querySelector('.pick'),
-    amount = form.elements.amount
+    amount = form.elements.amount,
+    via = form.elements.via
+  via.onchange = () => {
+    goal.via = via.value
+  }
   const show = () => {
+    const options = sources.get(goal.item)
+    via.hidden = options.length < 2
+    via.replaceChildren(...options.map((id) => new Option(label(id), id)))
+    via.value = goal.via || options[0]
     pick.innerHTML =
       img(goal.item, 30) +
       '<span class="truncate">' +
@@ -521,12 +563,13 @@ function targetForm(form, verb, apply) {
       b.setAttribute('aria-pressed', String(b.dataset.unit === goal.unit))
   }
   form.fill = (next) => {
-    Object.assign(goal, next || firstTarget)
+    Object.assign(goal, { via: undefined }, next || firstTarget)
     amount.value = goal.amount
     show()
   }
   pick.onclick = () =>
     chooseItem(pick, goal.item, (id) => {
+      if (id !== goal.item) delete goal.via
       goal.item = id
       show()
       amount.select()
@@ -539,7 +582,7 @@ function targetForm(form, verb, apply) {
   form.onsubmit = (e) => {
     e.preventDefault()
     const n = Number(amount.value)
-    if (!(n >= 0.001 && n <= 1e6)) return amount.focus()
+    if (!(n >= minRate && n <= 1e6)) return amount.focus()
     apply({ ...goal, amount: n })
   }
   form.fill()
@@ -555,7 +598,11 @@ function chooseItem(anchor, current, done) {
     tiles.innerHTML =
       goalItems
         .filter((id) =>
-          (label(id) + ' ' + goalText({ item: id, amount: 2, unit: 'min' })).toLowerCase().includes(q),
+          [
+            label(id),
+            goalText({ item: id, amount: 2, unit: 's' }),
+            ...sources.get(id).map(label),
+          ].some((text) => text.toLowerCase().includes(q.replaceAll('-', ' '))),
         )
         .map(
           (id) =>
@@ -613,7 +660,9 @@ function showTarget(open = false) {
   $('#goalBox').hidden = !open
   if (!open) return
   $('#clearGoal').hidden = !goal
-  const current = goalItems.includes(summary?.item) ? { ...firstTarget, item: summary.item } : null
+  const current = goalItems.includes(summary?.item)
+    ? { ...firstTarget, item: summary.item, via: summary.via }
+    : null
   $('#editGoal').fill(goal || current)
   $('#editGoal .primary').textContent = goal ? 'Update' : 'Set target'
 }
@@ -630,6 +679,7 @@ $('#cancelGoal').onclick = () => showTarget()
 $('#clearGoal').onclick = () => setGoal('')
 function rates() {
   showRates({
+    mixed: !!plumbing?.mixed.size,
     root,
     bp,
     page,
@@ -662,15 +712,32 @@ function rates() {
 }
 // Keep the result and its limit visible while the panel is closed.
 function report(next) {
+  if (plumbing?.mixed.size)
+    next = {
+      ...next,
+      tone: 'short',
+      alert: 'Mixed fluids',
+      value: next?.value ? next.value + ' est.' : '',
+    }
   summary = next
   for (const el of all('[data-rates]')) {
     el.classList.toggle('empty', !next)
+    el.classList.toggle('warning', !!next?.alert)
     el.dataset.tone = next?.tone || ''
+    el.setAttribute(
+      'aria-label',
+      next?.alert ? 'Production panel · ' + next.alert + ' · ' + next.value : 'Production panel',
+    )
   }
   for (const el of all('[data-summary]')) {
-    el.innerHTML = next
-      ? img(next.item, 22) + '<b>' + esc(next.value) + '</b><span>' + esc(next.text) + '</span>'
-      : '<span>No rate estimate</span>'
+    if (next?.alert) {
+      el.innerHTML =
+        glyph('alert', 19) + '<span>' + esc(next.alert) + '</span><b>' + esc(next.value) + '</b>'
+    } else {
+      el.innerHTML = next
+        ? img(next.item, 22) + '<b>' + esc(next.value) + '</b><span>' + esc(next.text) + '</span>'
+        : '<span>No rate estimate</span>'
+    }
   }
 }
 // The panel docks beside the grid on wide screens and rises from the bottom on small ones.
@@ -744,7 +811,7 @@ $('.tools').onclick = (e) => {
   if (!name) return
   mode('place', {
     name,
-    direction: defaultDirection(name),
+    ...facing(name, defaultDirection(name)),
     ...(name.endsWith('underground-belt') ? { type: 'input' } : {}),
   })
   showPalette(false)
@@ -758,24 +825,22 @@ function palette() {
     .replace(/(belts|inserters|assemblers|poles|splitters|chests)$/, (s) => s.slice(0, -1))
   let html = ''
   for (const [section, ids] of Object.entries(catalog)) {
-    const filtered = ids
-      .split(' ')
-      .filter((id) =>
-        (
-          label(id) +
-          ' ' +
-          section +
-          ' ' +
-          (id.includes('assembling')
-            ? 'assembler ' + id.at(-1)
-            : id.includes('belt') || id.includes('splitter')
-              ? (id.startsWith('fast') ? 'red ' : id.startsWith('express') ? 'blue ' : 'yellow ') +
-                (id.includes('belt') ? 'belt' : 'splitter')
-              : '')
-        )
-          .toLowerCase()
-          .includes(query),
+    const filtered = ids.filter((id) =>
+      (
+        label(id) +
+        ' ' +
+        (section === 'Fluids' ? 'fluids liquids oil water petroleum' : section) +
+        ' ' +
+        (id.includes('assembling')
+          ? 'assembler ' + id.at(-1)
+          : id.includes('belt') || id.includes('splitter')
+            ? (id.startsWith('fast') ? 'red ' : id.startsWith('express') ? 'blue ' : 'yellow ') +
+              (id.includes('belt') ? 'belt' : 'splitter')
+            : '')
       )
+        .toLowerCase()
+        .includes(query),
+    )
     if (!filtered.length) continue
     html +=
       '<h3><button>' +
@@ -839,7 +904,8 @@ if (window.updates) {
     designPreview &&
     designPreview.id === docId &&
     !gesture &&
-    !dialog.open && !libraryWindow.open &&
+    !dialog.open &&
+    !libraryWindow.open &&
     JSON.stringify(root) === designPreview.original
 
   window.addEventListener('blueprint', async ({ detail: { name, text } }) => {
@@ -883,10 +949,16 @@ async function importLocalDesigns() {
     }
     const added = store.importDesigns(designs)
     const skipped = names.length - added
-    const message = names.length ? added + ' added · ' + skipped + ' already in Library' : 'No local designs found.'
+    const message = names.length
+      ? added + ' added · ' + skipped + ' already in Library'
+      : 'No local designs found.'
     startLibrary(message)
   } catch (error) {
-    toast(error.name === 'QuotaExceededError' ? 'Local storage is full. No designs imported.' : error.message)
+    toast(
+      error.name === 'QuotaExceededError'
+        ? 'Local storage is full. No designs imported.'
+        : error.message,
+    )
   }
 }
 function startLibrary(message) {
@@ -923,7 +995,7 @@ function startLibrary(message) {
         switchPage(doc.page, false)
       } else {
         // Keep the user's zoom and selection while changing a name or icon.
-        const subject = (doc) => rename == null ? doc.blueprint_book : pages(doc)[rename]
+        const subject = (doc) => (rename == null ? doc.blueprint_book : pages(doc)[rename])
         const { label, icons } = subject(doc.root)
         subject(root).label = label
         if (icons) subject(root).icons = icons
@@ -1236,13 +1308,23 @@ function inspect() {
     '<div class="line"><b>' + esc(name) + '</b>' + btn('close', 'dismiss', 'Close') + '</div>'
   if (showList) {
     const counts = new Map()
-    for (const e of [...(bp.entities || []), ...(bp.tiles || [])])
-      counts.set(e.name, (counts.get(e.name) || 0) + 1)
+    for (const e of [...(bp.entities || []), ...(bp.tiles || [])]) {
+      const id = placementItem(e.name)
+      counts.set(id, (counts.get(id) || 0) + (parts.get(e.name)?.count || 1))
+    }
     const items = [...counts].sort((a, b) => b[1] - a[1])
     inspector.innerHTML =
       header('Build list') +
+      (items.length
+        ? '<div class="bill-head"><span>Part</span><span>Base craft/s</span><span>Count</span></div>'
+        : '') +
       (items
-        .map(([name, count], i) => row(name, label(name), '×' + count, 'data-focus="' + i + '"'))
+        .map(([name, count], i) => {
+          const batch = craftBatch(name)
+          const rate = batch ? formatRate(batch[1] / batch[0]) : '—'
+          return `<button class="row" data-focus="${i}">${img(name)}
+            <span>${esc(label(name))}</span><small>${rate}</small><b>${count}</b></button>`
+        })
         .join('') || '<p>Place a part to begin.</p>')
     if (typeof bp.description === 'string' && bp.description) {
       const info = document.createElement('p')
@@ -1278,6 +1360,11 @@ function inspect() {
           (e.recipe ? img(e.recipe) + esc(label(e.recipe)) : 'Set recipe') +
           '</button>'
         : '') +
+      (single && parts.get(e.name)?.mirror && parts.get(e.name)?.ports
+        ? '<button id="mirrorPorts" class="outline choose" aria-pressed="' +
+          !!e.mirror +
+          '">Mirror ports</button>'
+        : '') +
       (single && e.type && e.name.endsWith('underground-belt')
         ? '<button id="tunnel" class="outline choose">' +
           esc(label(e.type)) +
@@ -1287,6 +1374,9 @@ function inspect() {
         ? '<button id="filter" class="outline choose">' +
           (e.filters?.[0]?.name ? 'Filter · ' + esc(label(e.filters[0].name)) : 'Set filter') +
           '</button>'
+        : '') +
+      (single
+        ? partDetails(e, parseGoal(preferences.goals?.[page] || ''), preferences['page' + page])
         : '') +
       '<div class="line edits">' +
       '<button id="spin" title="Rotate (R)">' +
@@ -1302,6 +1392,13 @@ function inspect() {
     $('#delete').onclick = removeSelected
     $('#duplicate').onclick = duplicate
     $('#spin').onclick = rotate
+    if ($('#mirrorPorts'))
+      $('#mirrorPorts').onclick = () => {
+        checkpoint()
+        if (e.mirror) delete e.mirror
+        else e.mirror = true
+        changed()
+      }
     if ($('#tunnel')) $('#tunnel').onclick = toggleEnd
     if ($('#recipe')) $('#recipe').onclick = () => recipeDialog(e, false)
     if ($('#filter')) $('#filter').onclick = () => recipeDialog(e, true)
@@ -1309,13 +1406,7 @@ function inspect() {
   $('#dismiss').onclick = () => mode('select')
 }
 function recipeDialog(e, isFilter) {
-  const list = isFilter
-    ? [...new Set([...recipes, ...names, ...materials])]
-    : e.name === 'chemical-plant'
-      ? chemical
-      : e.name === 'oil-refinery'
-        ? refining
-        : recipes.filter((n) => !chemical.includes(n) && !refining.includes(n))
+  const list = isFilter ? filterItems : recipesFor(e.name)
   modal(
     isFilter ? 'Inserter filter' : 'Select recipe',
     '<input id="find" class="field" placeholder="Search or enter internal name"><div class="scroll" id="options"></div>',
@@ -1345,13 +1436,23 @@ function recipeDialog(e, isFilter) {
       'chemical-science-pack': 'blue-science',
     }
     const ids = list.filter((n) => n.includes(q) || terms[n]?.includes(q))
-    if (q && !ids.length && /^[a-z0-9_-]+$/.test(q)) ids.push(q)
+    const custom =
+      q &&
+      !ids.length &&
+      !recipes.has(q) &&
+      !fluids.has(q) &&
+      !filterItems.includes(q) &&
+      /^[a-z0-9_-]+$/.test(q)
+    if (custom) ids.push(q)
     $('#options').innerHTML =
       '<button class="row" id="clear">Clear</button>' +
       ids
-        .slice(0, 55)
-        .map((n, i) => row(n, label(n), '', 'data-choose="' + i + '"'))
-        .join('')
+        .map((n, i) => {
+          const info = custom ? 'Custom' : isFilter ? '' : recipes.get(n).seconds + ' s'
+          return row(n, label(n), info, 'data-choose="' + i + '"')
+        })
+        .join('') +
+      (ids.length ? '' : '<p>No compatible matches for ' + esc(label(e.name)) + '.</p>')
     $('#clear').onclick = () => choose(null)
     for (const el of all('[data-choose]')) el.onclick = () => choose(ids[el.dataset.choose])
   }
@@ -1388,25 +1489,23 @@ function add(e) {
   grid.insert(e)
   invalidate()
   bp.entities.push(e)
-  // Auto-connect nearby electric poles, keeping copper reach conservative.
-  const reach = {
-    'small-electric-pole': 7.5,
-    'medium-electric-pole': 9,
-    'big-electric-pole': 30,
-    substation: 18,
-  }
-  if (!reach[e.name]) return
+  const reach = parts.get(e.name)?.wireReach
+  if (!reach) return
   const dist = (t) => Math.hypot(e.position.x - t.position.x, e.position.y - t.position.y)
   const poles = bp.entities
-    .filter((t) => t !== e && dist(t) <= Math.min(reach[t.name], reach[e.name]))
+    .filter((t) => t !== e && dist(t) <= Math.min(parts.get(t.name)?.wireReach || 0, reach))
     .sort((a, b) => dist(a) - dist(b))
   if (poles.length) (bp.wires ??= []).push([poles[0].entity_number, 5, e.entity_number, 5])
+}
+function gridStep(group) {
+  return [...group].some((e) => parts.get(e.name)?.grid === 2) ? 2 : 1
 }
 function duplicate() {
   if (!selection.size) return
   const original = [...selection]
-  const b = bounds({ entities: original }),
-    delta = Math.ceil(b.w) + 1
+  const b = bounds({ entities: original })
+  const step = gridStep(original)
+  const delta = Math.ceil((b.w + 1) / step) * step
   let offset = delta
   const group = structuredClone(original)
   do {
@@ -1437,7 +1536,8 @@ function duplicate() {
 }
 function rotate() {
   if (brush) {
-    brush.direction = ((brush.direction || 0) + 4) % 16
+    const step = 16 / (parts.get(brush.name)?.directions || 4)
+    Object.assign(brush, facing(brush.name, (directionOf(brush) + step) % 16))
     if (mouse) ghost(mouse)
     hint()
     paint()
@@ -1455,7 +1555,7 @@ function rotate() {
     return {
       ...e,
       position: { x: b.x + b.h - y, y: b.y + x },
-      direction: ((e.direction || 0) + 4) % 16,
+      ...facing(e.name, (directionOf(e) + 4) % 16),
     }
   })
   if (conflicts(next, new Set(group))) {
@@ -1484,16 +1584,52 @@ function sample(e) {
   mode('place', copy)
 }
 function snapped(p) {
+  const spacing = parts.get(brush.name)?.trainSpacing
+  if (spacing) {
+    const track = hit(p)
+    const dir = directionOf(brush)
+    const angle = track?.name === 'straight-rail' ? directionOf(track) % 8 : dir % 8
+    const axis = angle === 4 ? 'x' : 'y',
+      cross = axis === 'x' ? 'y' : 'x'
+    const position = {
+      [axis]: Math.round(p[axis]),
+      [cross]:
+        track?.name === 'straight-rail' ? track.position[cross] : Math.floor(p[cross] / 2) * 2 + 1,
+    }
+    for (const e of bp.entities || []) {
+      if (!parts.get(e.name)?.trainSpacing || e.position[cross] !== position[cross]) continue
+      const gap = position[axis] - e.position[axis]
+      if (Math.abs(Math.abs(gap) - spacing) <= 1)
+        position[axis] = e.position[axis] + Math.sign(gap) * spacing
+    }
+    return { ...brush, position, ...facing(brush.name, angle + (dir >= 8 ? 8 : 0)) }
+  }
   const [w, h] = size(brush)
-  return { ...brush, position: { x: Math.floor(p.x) + w / 2, y: Math.floor(p.y) + h / 2 } }
+  const step = parts.get(brush.name)?.grid || 1
+  const snap = (n) => Math.floor(n / step) * step
+  return { ...brush, position: { x: snap(p.x) + w / 2, y: snap(p.y) + h / 2 } }
 }
 function ghost(p) {
   preview = [snapped(p)]
-  invalid = conflicts(preview)
+  invalid = !terrain.has(brush.name) && conflicts(preview)
 }
 function stroke(p) {
   const g = gesture
   const item = hit(p)
+  if (terrain.has(brush?.name) || (g.type === 'erase' && !item)) {
+    const x = Math.floor(p.x),
+      y = Math.floor(p.y)
+    const tile = bp.tiles?.find((t) => t.position.x === x && t.position.y === y)
+    const name = g.type === 'erase' ? undefined : brush.name
+    if (name === tile?.name) return
+    if (!g.done) checkpoint()
+    if (!name) bp.tiles.splice(bp.tiles.indexOf(tile), 1)
+    else if (tile) tile.name = name
+    else (bp.tiles ||= []).push({ name, position: { x, y } })
+    autoFit = false
+    g.done = true
+    return
+  }
   if (g.type === 'erase') {
     if (item) {
       if (!g.done) checkpoint()
@@ -1659,7 +1795,10 @@ canvas.onpointermove = (e) => {
     const text = port
       ? (port.output ? 'Out · ' : 'In · ') + [port.id].flat().map(label).join(' + ')
       : hover
-        ? label(hover.name) + (hover.recipe ? ' · ' + label(hover.recipe) : '')
+        ? [hover.name, hover.recipe, plumbing?.fluidOf.get(hover)]
+            .filter(Boolean)
+            .map(label)
+            .join(' · ')
         : ''
     $('#readout').hidden = !text || e.pointerType === 'touch'
     $('#readout').textContent = text
@@ -1676,8 +1815,9 @@ canvas.onpointermove = (e) => {
       h: Math.abs(mouse.y - g.start.y),
     }
   } else if (g.move) {
-    const dx = Math.round(mouse.x - g.start.x),
-      dy = Math.round(mouse.y - g.start.y)
+    const step = gridStep(g.move)
+    const dx = Math.round((mouse.x - g.start.x) / step) * step,
+      dy = Math.round((mouse.y - g.start.y) / step) * step
     preview = [...g.move].map((t) => ({
       ...t,
       position: { x: t.position.x + dx, y: t.position.y + dy },

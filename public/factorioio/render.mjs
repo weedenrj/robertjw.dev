@@ -1,4 +1,6 @@
-import { rect, belt, isArm } from './core.mjs'
+import { parts } from './base.mjs'
+import { rect, belt, isArm, placementItem, directionOf } from './core.mjs'
+import { fluidPorts } from './fluids.mjs'
 import { artwork, armColor, tier, shortName } from './art.mjs'
 const points = [
   [0, -1],
@@ -6,31 +8,6 @@ const points = [
   [0, 1],
   [-1, 0],
 ]
-
-// Local [right, forward] offsets for fluid ports.
-const fluidTaps = {
-  'chemical-plant': [
-    [-1, 1],
-    [1, 1],
-    [-1, -1],
-    [1, -1],
-  ],
-  'oil-refinery': [
-    [-1, -2],
-    [1, -2],
-    [-2, 2],
-    [0, 2],
-    [2, 2],
-  ],
-  'basic-oil-processing': [
-    [1, -2],
-    [2, 2],
-  ],
-  'storage-tank': [
-    [-1, 1],
-    [1, -1],
-  ],
-}
 
 function beltTurn(x, y, q, belts) {
   const feeds = (d) => belts.get(x - points[d][0] + ',' + (y - points[d][1])) === d
@@ -109,7 +86,7 @@ export function renderer(canvas, getScene) {
     for (let i = 0; i < 4; i++) {
       const x = (i % 2) * 32,
         y = (i >> 1) * 32
-      c.fillStyle = (i % 2 ^ (i >> 1)) ? '#201f20' : '#2a292a'
+      c.fillStyle = i % 2 ^ (i >> 1) ? '#201f20' : '#2a292a'
       c.fillRect(x, y, 32, 32)
       c.fillStyle = '#ffffff0a'
       c.fillRect(x, y, 32, 1)
@@ -201,7 +178,7 @@ export function renderer(canvas, getScene) {
   }
   function pipe(x, y, occupied) {
     const img = artwork('pipe', imageReady)
-    const connected = points.map(([dx, dy]) => occupied.has(x + dx + ',' + (y + dy)))
+    const connected = points.map((_, i) => occupied.has(x + ',' + y + ',' + i))
     if (!img || !connected.some(Boolean)) {
       icon('pipe', x, y, 1)
       return
@@ -212,7 +189,11 @@ export function renderer(canvas, getScene) {
       if (connected[i]) ctx.drawImage(img, 0, 2, 64, 32, -0.5, -0.51, 1, 0.54)
       ctx.rotate(Math.PI / 2)
     }
-    if (connected[0] !== connected[2] || connected[1] !== connected[3] || connected.every(Boolean)) {
+    if (
+      connected[0] !== connected[2] ||
+      connected[1] !== connected[3] ||
+      connected.every(Boolean)
+    ) {
       ctx.beginPath()
       ctx.arc(0, 0, 0.265, 0, Math.PI * 2)
       ctx.clip()
@@ -248,8 +229,8 @@ export function renderer(canvas, getScene) {
     let {
       name: n,
       position: { x, y },
-      direction: d = 0,
     } = e
+    const d = directionOf(e)
     const { w, h } = rect(e),
       q = Math.floor(d / 4) % 4
     const r = Math.min(w, h)
@@ -265,9 +246,25 @@ export function renderer(canvas, getScene) {
       ctx.rotate((d * Math.PI) / 8)
       arrow(0, 0.41, 8, color, 0.245)
       ctx.restore()
+      if (view.alt && e.use_filters && e.filters?.[0]?.name && view.scale > 11) {
+        box(x - 0.32, y - 0.32, 0.64, 0.64, 0.06, '#191819ea', '#a78bba')
+        icon(e.filters[0].name, x, y, 0.6)
+      }
       return
     }
     if (n === 'pipe') return pipe(x, y, occupied)
+    if (n === 'straight-rail') {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate((d * Math.PI) / 8)
+      for (const y of [-0.75, -0.25, 0.25, 0.75]) line(-0.86, y, 0.86, y, 0.28, '#765541')
+      for (const x of [-0.53, 0.53]) {
+        line(x, -1, x, 1, 0.24, '#353334')
+        line(x, -1, x, 1, 0.13, '#c5c3bd')
+      }
+      ctx.restore()
+      return
+    }
     if (n === 'small-electric-pole' || n === 'medium-electric-pole') {
       icon(n, x, y - 0.49, 1.78)
       return
@@ -301,6 +298,7 @@ export function renderer(canvas, getScene) {
         box(x - w / 2 + 0.04, y - h / 2 + 0.04, w - 0.08, h - 0.08, 0.06, '#454345', '#7d7a77')
       icon(n, x, y, r)
     }
+    if (parts.get(n)?.vehicle || parts.get(n)?.directions) arrow(x, y, d, '#ffe09b', 0.34)
     if (n === 'electric-mining-drill') {
       const [dx, dy] = points[q]
       arrow(x + dx * 1.21, y + dy * 1.21, d, '#ffcc65', 0.37)
@@ -326,17 +324,15 @@ export function renderer(canvas, getScene) {
         ctx.restore()
       }
     }
-    if (n === 'chemical-plant' || n === 'oil-refinery') {
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.rotate((d * Math.PI) / 8)
-      if (n === 'chemical-plant') {
-        for (const a of [-1, 1]) arrow(a, -1.41, 8, '#7bd4ff', 0.18)
-      } else {
-        arrow(1, 2.36, 0, '#7bd4ff', 0.19)
-        arrow(2, -2.36, 0, '#ffca67', 0.19)
-      }
-      ctx.restore()
+    for (const p of fluidPorts(e)) {
+      if (p.underground || p.flow === 'input-output' || n === 'pump') continue
+      arrow(
+        p.x + p.dx * 0.45,
+        p.y + p.dy * 0.45,
+        p.output ? p.direction : p.direction + 8,
+        p.output ? '#ffca67' : '#7bd4ff',
+        0.2,
+      )
     }
   }
   // Mark parts the way the game does, with a bracket at each corner.
@@ -382,6 +378,7 @@ export function renderer(canvas, getScene) {
     erase,
     marquee,
     annotations,
+    plumbing,
     patch,
     spotlight,
   }) {
@@ -439,35 +436,42 @@ export function renderer(canvas, getScene) {
       occupied = new Set()
       belts = new Map()
       const visible = (x, y, w, h) =>
-        !(x * s + X > wView + 4 || y * s + Y > hView + 4 || (x + w) * s + X < 0 || (y + h) * s + Y < 0)
+        !(
+          x * s + X > wView + 4 ||
+          y * s + Y > hView + 4 ||
+          (x + w) * s + X < 0 ||
+          (y + h) * s + Y < 0
+        )
       const wView = w,
         hView = h
       for (const t of bp.tiles || []) {
         const { x, y } = t.position
-        if (visible(x, y, 1, 1)) box(x, y, 1, 1, 0, '#6a676366', '#8a868022')
+        if (!visible(x, y, 1, 1)) continue
+        const color = t.name.includes('hazard')
+          ? '#b29748'
+          : t.name === 'landfill'
+            ? '#6a7756'
+            : t.name === 'stone-path'
+              ? '#8e7d6c'
+              : t.name.startsWith('refined')
+                ? '#767c81'
+                : '#666768'
+        box(x, y, 1, 1, 0, color + 'aa', filter === placementItem(t.name) ? '#ffc233' : '#8a868044')
       }
       for (const e of ents) {
         byID.set(e.entity_number, e)
         if (belt(e.name) || (e.name.endsWith('underground-belt') && e.type === 'output'))
           belts.set(e.position.x + ',' + e.position.y, Math.floor((e.direction || 0) / 4))
-        if (e.name === 'pipe' || e.name === 'pipe-to-ground' || e.name === 'pump')
-          occupied.add(e.position.x + ',' + e.position.y)
-        // Join pipes only at fluid ports.
-        if (e.name === 'chemical-plant' || e.name === 'oil-refinery' || e.name === 'storage-tank') {
-          const dir = Math.floor((e.direction || 0) / 4) % 4
-          const [dx, dy] = points[dir]
-          const taps = fluidTaps[e.recipe === 'basic-oil-processing' ? e.recipe : e.name]
-          for (const [side, reach] of taps)
-            occupied.add(
-              e.position.x + dx * reach - dy * side + ',' + (e.position.y + dy * reach + dx * side),
-            )
-        }
+        // Match the facing side, including tank corners and the exposed end of underground pipes.
+        for (const p of fluidPorts(e))
+          if (!p.underground)
+            occupied.add(p.x + p.dx + ',' + (p.y + p.dy) + ',' + ((p.direction / 4 + 2) % 4))
       }
 
       for (const e of ents) {
         const a = rect(e)
         if (!visible(a.x, a.y - 1.5, a.w, a.h + 1.5)) continue
-        if (drag?.has(e) || (filter && e.name !== filter)) ctx.globalAlpha = 0.24
+        if (drag?.has(e) || (filter && placementItem(e.name) !== filter)) ctx.globalAlpha = 0.24
         entity(e, occupied, belts)
         ctx.globalAlpha = 1
       }
@@ -496,12 +500,29 @@ export function renderer(canvas, getScene) {
         ctx.restore()
         box(0.02, 0.02, 0.96, 0.96, 0.12, '#ffdd3622', '#ffdf48', 2 / s)
       }
+      if (plumbing && view.alt) {
+        ctx.save()
+        ctx.setLineDash([0.25, 0.18])
+        for (const [a, b] of plumbing.tunnels)
+          line(a.x, a.y, b.x, b.y, Math.max(1 / s, 0.06), '#92d7ff88')
+        ctx.restore()
+        if (spotlight) {
+          const ids = [spotlight].flat()
+          const connected = []
+          for (const [e, id] of plumbing.fluidOf) if (ids.includes(id)) connected.push(rect(e))
+          brackets(connected, '#ffb64c', '#ffb64c22')
+        }
+      }
+      if (plumbing?.conflicts.size)
+        brackets([...plumbing.conflicts].map(rect), '#ff725c', '#ff53492f')
       if (view.alt && annotations) {
-        for (const { x, y, id, dx, dy, output, scale } of annotations) {
+        const highlighted = [spotlight].flat()
+        for (const { x, y, id, dx, dy, output, scale, port } of annotations) {
+          if (port && s < 9) continue
           const ids = [id].flat()
           const w = 1.22 * scale,
             h = w * ids.length
-          const lit = !!spotlight && ids.includes(spotlight)
+          const lit = ids.some((item) => highlighted.includes(item))
           if (lit)
             box(
               x - w / 2 - 0.2 * scale,
@@ -518,10 +539,11 @@ export function renderer(canvas, getScene) {
             h,
             0.1 * scale,
             ids.includes('coal') ? '#8a8783' : '#1b1a1b',
-            lit ? '#ffb64c' : '#6a686a',
+            lit ? '#ffb64c' : port ? (output ? '#ffca67' : '#7bd4ff') : '#6a686a',
             lit ? Math.max(0.09, 2 / s) : 0.03,
           )
           ids.forEach((n, i) => icon(n, x, y - h / 2 + (i + 0.5) * w, scale))
+          if (port) continue
           const d = dx < 0 ? 4 : dx > 0 ? 12 : dy < 0 ? 8 : 0
           arrow(x - dx * 0.86, y - dy * 0.86, output ? d + 8 : d, lit ? '#ffb64c' : '#e6e1d8', 0.19)
         }
@@ -532,7 +554,10 @@ export function renderer(canvas, getScene) {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.setTransform(s * pr, 0, 0, s * pr, X * pr, Y * pr)
     brackets(
-      (filter ? (bp.entities || []).filter((e) => e.name === filter) : [...selected]).map(rect),
+      (filter
+        ? (bp.entities || []).filter((e) => placementItem(e.name) === filter)
+        : [...selected]
+      ).map(rect),
       '#ffc233',
       '#ffc23324',
     )

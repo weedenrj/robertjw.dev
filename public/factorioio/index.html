@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#313031" />
     <meta name="referrer" content="no-referrer" />
     <link rel="canonical" href="https://www.robertjw.dev/beltprint" />
-    <link rel="stylesheet" href="/factorioio/studio.css?r=14" />
+    <link rel="stylesheet" href="/factorioio/studio.css?r=15" />
     <link rel="stylesheet" href="/factorioio/library.css?r=14" />
     <link rel="icon" href="/factorioio/mark.svg?r=2" type="image/svg+xml" />
     <meta property="og:type" content="website" />
@@ -105,7 +105,7 @@
           aria-expanded="false"
         >
           <i data-icon="io"></i><span class="name">Production</span
-          ><span class="sum" data-summary></span>
+          ><span class="sum" data-summary aria-live="polite" aria-atomic="true"></span>
         </button>
         <div class="split">
           <button id="quickCopy" class="primary" title="Copy current blueprint" disabled>
@@ -189,6 +189,7 @@
           <form id="editGoal" class="target"></form>
         </div>
         <div id="problem" class="error" role="alert" hidden></div>
+        <div id="fluidWarning" class="status" data-tone="short" role="alert" hidden></div>
         <div id="calculator" class="scroll"></div>
       </aside>
       <section id="desk" aria-label="Editor">
@@ -247,7 +248,7 @@
         aria-controls="sidebar"
         aria-expanded="false"
       >
-        <span class="name">Production</span><span class="sum" data-summary></span
+        <span class="name">Production</span><span class="sum" data-summary aria-live="polite" aria-atomic="true"></span
         ><i data-icon="up"></i>
       </button>
     </main>
@@ -304,7 +305,7 @@
       <div id="modal"></div>
     </dialog>
     <script type="module">
-      import('/factorioio/studio.mjs?r=15').catch((error) => {
+      import('/factorioio/studio.mjs?r=16').catch((error) => {
         console.error(error)
         document.querySelector('#start').hidden = false
         document.querySelector('#startError').hidden = false

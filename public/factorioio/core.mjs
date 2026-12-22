@@ -1,52 +1,75 @@
+import { parts, recipes, terrain } from './base.mjs'
+
 export const version = 2 * 2 ** 48 + 2 ** 32 + 25 * 65536
 export const empty = (label) => ({ blueprint: { item: 'blueprint', label, version, entities: [] } })
-export const catalog = {
-  Logistics:
-    'transport-belt fast-transport-belt express-transport-belt splitter underground-belt fast-underground-belt express-underground-belt fast-splitter inserter fast-inserter long-handed-inserter bulk-inserter express-splitter small-electric-pole medium-electric-pole substation',
-  Production:
-    'assembling-machine-1 assembling-machine-2 assembling-machine-3 electric-mining-drill stone-furnace steel-furnace electric-furnace lab',
-  Fluids:
-    'pipe pipe-to-ground pump storage-tank pumpjack oil-refinery chemical-plant offshore-pump',
-  Storage:
-    'wooden-chest iron-chest steel-chest passive-provider-chest requester-chest storage-chest buffer-chest active-provider-chest',
-  Power: 'big-electric-pole solar-panel accumulator steam-engine boiler small-lamp radar roboport',
-  Factory: 'factory-1 factory-2 factory-3 display-panel',
+const sections = {
+  Logistics: ['belt', 'inserter'],
+  Production: [
+    'smelting-machine',
+    'production-machine',
+    'extraction-machine',
+    'module',
+    'space-related',
+  ],
+  Fluids: [],
+  Power: ['energy', 'energy-pipe-distribution'],
+  Storage: ['storage', 'logistic-network'],
+  Rail: ['train-transport'],
+  Circuits: ['circuit-network'],
+  Defense: ['defensive-structure', 'turret'],
+  Vehicles: ['transport'],
 }
-export const names = Object.values(catalog).flatMap((s) => s.split(' '))
+export const catalog = Object.fromEntries(Object.keys(sections).map((section) => [section, []]))
+for (const [id, part] of parts) {
+  const group = Object.keys(sections).find((key) => sections[key].includes(part.group))
+  const fluid =
+    part.ports &&
+    (part.pumping ||
+      part.resources?.includes('basic-fluid') ||
+      part.categories?.some((c) => c === 'chemistry' || c === 'oil-processing') ||
+      ['pipe', 'pipe-to-ground', 'storage-tank'].includes(part.kind))
+  catalog[fluid ? 'Fluids' : group || 'Production'].push(id)
+}
+catalog.Terrain = [...terrain.keys()]
+catalog.Factory = ['factory-1', 'factory-2', 'factory-3']
+export const names = Object.values(catalog).flat()
+export const placementItem = (id) => parts.get(id)?.item || terrain.get(id) || id
 export const label = (s) =>
   String(s || 'Untitled')
     .replaceAll('-', ' ')
     .replace(/^./, (c) => c.toUpperCase())
 export const isArm = (n) => n.endsWith('inserter')
 export const belt = (n) => n.endsWith('transport-belt')
-export const hasRecipe = (n) =>
-  /assembling-machine|^oil-refinery$|^chemical-plant$|centrifuge|foundry|electromagnetic-plant|cryogenic-plant/.test(
-    n,
-  )
-export const sizes = Object.create(null)
-for (const [s, list] of Object.entries({
-  2: 'stone-furnace steel-furnace accumulator big-electric-pole substation gun-turret laser-turret small-worm-turret',
-  3: 'assembling-machine-1 assembling-machine-2 assembling-machine-3 electric-mining-drill electric-furnace lab storage-tank pumpjack chemical-plant solar-panel radar centrifuge electric-energy-interface beacon electromagnetic-plant',
-  4: 'roboport',
-  5: 'oil-refinery nuclear-reactor foundry cryogenic-plant',
-  8: 'factory-1',
-  12: 'factory-2',
-  16: 'factory-3',
-}))
-  for (const n of list.split(' ')) sizes[n] = [+s, +s]
-Object.assign(sizes, {
-  pump: [1, 2],
-  boiler: [3, 2],
-  'steam-engine': [3, 5],
-  'steam-turbine': [3, 5],
-  'offshore-pump': [1, 2],
-  'train-stop': [2, 2],
-  'cargo-wagon': [2, 6],
-  locomotive: [2, 6],
-})
+export const hasRecipe = (id) =>
+  parts.get(id)?.kind === 'assembling-machine' ||
+  /^(foundry|electromagnetic-plant|cryogenic-plant)$/.test(id)
+export function recipesFor(name) {
+  const part = parts.get(name)
+  if (!part) return []
+  if (part.fixed) return [part.fixed]
+  return [...recipes.keys()].filter((id) => part.categories?.includes(recipes.get(id).category))
+}
+
+// Retain the footprints of supported imports outside the base game.
+const sizes = new Map([
+  ['factory-1', [8, 8]],
+  ['factory-2', [12, 12]],
+  ['factory-3', [16, 16]],
+  ['small-worm-turret', [2, 2]],
+  ['electric-energy-interface', [3, 3]],
+  ['electromagnetic-plant', [3, 3]],
+  ['foundry', [5, 5]],
+  ['cryogenic-plant', [5, 5]],
+])
+export const directionOf = (e) =>
+  Number.isFinite(e.orientation) ? Math.round(e.orientation * 16) % 16 : e.direction || 0
+export const facing = (name, d) =>
+  parts.get(name)?.vehicle ? { orientation: d / 16 } : { direction: d }
+const rail = (e) => parts.get(e.name)?.item === 'rail'
 export function size(e) {
-  const [w, h] = e.name.endsWith('splitter') ? [2, 1] : sizes[e.name] || [1, 1]
-  return (e.direction || 0) % 8 === 4 ? [h, w] : [w, h]
+  const [w, h] =
+    parts.get(e.name)?.size || sizes.get(e.name) || (e.name.endsWith('splitter') ? [2, 1] : [1, 1])
+  return Math.round(directionOf(e) / 4) % 2 ? [h, w] : [w, h]
 }
 export function rect(e) {
   const [w, h] = size(e)
@@ -152,6 +175,7 @@ export function validate(root) {
           (e.type != null && typeof e.type !== 'string') ||
           !Number.isSafeInteger(e.entity_number) ||
           e.entity_number < 1 ||
+          (e.orientation != null && !Number.isFinite(e.orientation)) ||
           (e.direction != null &&
             (!Number.isInteger(e.direction) || e.direction < 0 || e.direction > 15)),
       )
@@ -389,7 +413,8 @@ export function spatialIndex(entities = []) {
       let found
       for (const e of bin || []) {
         const a = rect(e)
-        if (p.x >= a.x && p.x < a.x + a.w && p.y >= a.y && p.y < a.y + a.h) found = e
+        if (p.x >= a.x && p.x < a.x + a.w && p.y >= a.y && p.y < a.y + a.h && (!found || !rail(e)))
+          found = e
       }
       return found
     },
@@ -399,6 +424,11 @@ export function spatialIndex(entities = []) {
         return visit(a, (key) => {
           for (const t of bins.get(key) || []) {
             if (ignore?.has(t)) continue
+            if (
+              (rail(t) && parts.get(e.name)?.trainSpacing) ||
+              (rail(e) && parts.get(t.name)?.trainSpacing)
+            )
+              continue
             const b = rect(t)
             if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)
               return true
