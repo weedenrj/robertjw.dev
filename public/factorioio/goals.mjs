@@ -508,7 +508,8 @@ export function buildLine(goal) {
 // Derive port badges from the original line. Never add planner metadata to a game string.
 export function linePorts(bp) {
   if (!bp.description?.startsWith?.('West inputs, top to bottom · ')) return []
-  const item = bp.icons?.[0]?.signal?.name
+  // The library icon can be changed independently of the product.
+  const item = bp.entities?.find((e) => e.name === basic && e.recipe)?.recipe ?? bp.icons?.[0]?.signal?.name
   const plan = planGoal({ item, amount: 1, unit: 'min' })
   if (!plan || plan.machine !== basic || plan.inputs.length > 3) return []
   const feeds = plan.inputs.map((r) => r.item)

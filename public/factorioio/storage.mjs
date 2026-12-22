@@ -1,4 +1,5 @@
-import { bounds, empty, pages, starter, version } from './core.mjs'
+import { bounds, empty, pages, starter, validate } from './core.mjs'
+import { newBook } from './book.mjs'
 import { buildLine, parseGoal } from './goals.mjs'
 import { productionSummary } from './rates.mjs'
 
@@ -23,15 +24,6 @@ function commit(changes) {
   } catch (error) {
     for (const [key, value] of previous.reverse()) set(key, value)
     throw error
-  }
-}
-
-export function newBook(name, sheets = [empty('Page 1')]) {
-  return {
-    blueprint_book: {
-      item: 'blueprint-book', label: name, version, active_index: 0,
-      blueprints: sheets.map((sheet, index) => ({ ...sheet, index })),
-    },
   }
 }
 
@@ -79,9 +71,10 @@ function index() {
 
 export function read(id) {
   const doc = JSON.parse(get(id))
-  if (!doc?.root || !pages(doc.root).length) throw Error('Draft unavailable.')
-  doc.page ??= 0
-  doc.preferences ??= {}
+  if (!doc?.root) throw Error('Draft unavailable.')
+  validate(doc.root)
+  if (!Number.isInteger(doc.page)) doc.page = 0
+  if (!doc.preferences || typeof doc.preferences !== 'object') doc.preferences = {}
   return doc
 }
 
@@ -99,7 +92,10 @@ export function list(backfill = false) {
         // A missing or invalid draft must not hide healthy neighbors.
       }
     }
-    rows.push({ ...entry, id })
+    const row = { ...entry, id }
+    if (typeof row.name !== 'string') row.name = 'Untitled'
+    if (!Array.isArray(row.machines) || !row.machines.every(Array.isArray)) row.machines = []
+    rows.push(row)
   }
   if (changed) {
     try {

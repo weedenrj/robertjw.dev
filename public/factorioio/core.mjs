@@ -128,6 +128,11 @@ export async function decode(text) {
   } catch {
     throw Error('Paste a complete Factorio string or blueprint JSON.')
   }
+  return validate(root)
+}
+
+// Stored drafts and imported strings must be safe to open before replacing the canvas.
+export function validate(root) {
   const all = pages(root)
   if (!all.length) throw Error('No blueprints found in this file.')
   const valid = (e) =>
