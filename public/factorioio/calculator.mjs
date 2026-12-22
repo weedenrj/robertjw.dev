@@ -202,6 +202,7 @@ export function showRates({
         ? 'One set uses all four colors. Allow 16 MW for both buildings.'
         : 'Oil estimate for red chips and sulfur. Assumes all gas goes to science.',
     research: '',
+    steel: 'Each plate uses 5 iron and 0.18 coal. Twin science takes 112.5 steel/min.',
     plastic: 'Basic oil. All gas goes to plastic.',
     mine:
       '0.5/s per drill at 90 kW. ' +

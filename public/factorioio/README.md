@@ -14,6 +14,10 @@ Rates use base recipes without modules or beacons. They assume full power and wo
 
 ## Workshop
 
+[Steel · Small factory](https://robertjw.dev/factorioio?plan=Steel-small) fits 48 steel furnaces in a Factory 1. Power it outside and align the two upper west ports. W1 takes 30 iron plates/s across both lanes of a red belt. W2 takes 1.08 coal/s. E3 delivers 6 steel plates/s. Prioritize the top west belt of twin science and return spare steel to the bus.
+
+A 20-minute test in Factorio 2.1.28 with Factorissimo 3.12.5 delivered 3,600 steel plates over the final ten minutes and averaged 0.43 MW of electricity. At 9.375 iron plates/s, a second test delivered 1,126 steel over the same interval. Twin science uses 112.5 steel/min plus 22.5 iron plates/s directly, so even that lower rate needs more than one red belt of iron across both builds.
+
 [Twin science · 90/min each](https://robertjw.dev/factorioio?plan=Science-four&page=3) uses two Factory 2 buildings. Import the book once. Place **Outside** (page 3) first. Switch pages with Shift + mouse wheel while holding the book and place [Lower A](https://robertjw.dev/factorioio?plan=Science-four&page=1) and [Upper B](https://robertjw.dev/factorioio?plan=Science-four&page=2) inside their respective buildings. Keep north up. A makes red and green packs and belts engines to B for blue science. B also makes military packs. Send the upper output to lab W5 and the lower to W6.
 
 Feed the west belts from top to bottom with 1.875 steel, 2.25 copper, 22.5 iron, 7.5 coal, 7.5 stone bricks, 2.25 red chips, 0.75 sulfur and 1.5 green chips per second. Use both lanes for iron. Smelt steel separately. At base speed, 15 steel furnaces consume another 9.375 iron/s to supply the two floors.

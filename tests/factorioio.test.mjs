@@ -513,3 +513,67 @@ test('paired factory books show both interiors and the exterior in blueprint ord
   assert.equal(factoryViews(pages(await read('Nauvis-book.txt'))), null)
   assert.equal(factoryViews([science[1]]), null)
 })
+
+test('small steel fits Factory 1 and connects every furnace to both feeds and an exit', async () => {
+  const { blueprint: b } = await read('Steel-small.txt')
+  const grid = verifyTiles(b)
+  assert.deepEqual(bounds(b), { x: -1, y: 3, w: 32, h: 23 })
+  assert.deepEqual(
+    b.entities
+      .filter(({ position: p }) => p.x < 0 || p.x > 30)
+      .map((e) => [e.position.x, e.position.y, e.name, e.direction]),
+    [
+      [-0.5, 5.5, 'fast-transport-belt', 4],
+      [-0.5, 9.5, 'fast-transport-belt', 4],
+      [30.5, 20.5, 'fast-transport-belt', 4],
+    ],
+  )
+  assert.deepEqual(
+    ports(b).map((p) => [p.id, p.output]),
+    [
+      ['iron-plate', false],
+      ['coal', false],
+      ['steel-plate', true],
+    ],
+  )
+  const machines = new Map(b.entities.filter((e) => e.name === 'steel-furnace').map((e) => [e, []]))
+  assert.equal(machines.size, 48)
+  for (const arm of b.entities.filter((e) => e.name.endsWith('inserter'))) {
+    const { x, y } = arm.position
+    const dy = (arm.direction === 8 ? -1 : 1) * (arm.name === 'fast-inserter' ? 1 : 2)
+    const from = grid.hit({ x, y: y - dy })
+    const to = grid.hit({ x, y: y + dy })
+    if (machines.has(to)) {
+      assert.equal(from?.name, 'fast-transport-belt')
+      const row = from.position.y
+      assert.ok([8.5, 9.5, 19.5, 20.5].includes(row))
+      machines.get(to).push(row === 8.5 || row === 20.5 ? 'iron' : 'coal')
+    } else {
+      assert.equal(to?.name, 'fast-transport-belt')
+      assert.ok([3.5, 14.5, 25.5].includes(to.position.y))
+      machines.get(from).push('steel')
+    }
+  }
+  for (const items of machines.values()) assert.deepEqual(items.sort(), ['coal', 'iron', 'steel'])
+})
+
+test('small steel accounts for fuel, furnace count and the twin science draw', async () => {
+  const root = await read('Steel-small.txt')
+  const model = production(root, root.blueprint)
+  assert.deepEqual(model.fields, [
+    ['Iron plates', 30],
+    ['Coal', 1.08],
+  ])
+  assert.equal(evaluate(model).rate, 6)
+  assert.deepEqual(evaluate(model).details.at(-1), ['After twin science', 247.5, '/min'])
+  assert.equal(evaluate(model, [9.375]).rate, 1.875)
+  assert.equal(evaluate(model, [15]).limit, 'Iron plates')
+  assert.equal(evaluate(model, [30, 0.54]).limit, 'Coal')
+  assert.ok(Math.abs(evaluate(model, [30, 0.54]).rate - 3) < 1e-9)
+  assert.deepEqual(evaluate(model, [0]).details.at(-1), ['Science shortfall', 112.5, '/min'])
+  root.blueprint.entities.splice(
+    root.blueprint.entities.findIndex((e) => e.name === 'steel-furnace'),
+    1,
+  )
+  assert.equal(evaluate(production(root, root.blueprint)).rate, 47 / 8)
+})

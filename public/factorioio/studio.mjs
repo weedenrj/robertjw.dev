@@ -84,20 +84,21 @@ const getScene = () => ({
   patch: bp && isMine(bp) && preferences.patch !== false,
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
+const library = [
+  ['Steel-small', 'Steel · Small factory · 360/min', 'steel-plate'],
+  ['Science-four', 'Twin science · 90/min each', 'blueprint-book'],
+  ['Research-165', 'Research · 165 labs', 'lab'],
+  ['Plastic-max', 'Plastic · Three wells', 'plastic-bar'],
+  ['Coal-west', 'Coal · Two west exits', 'coal'],
+  ['Coal-west-single', 'Coal · One west exit', 'coal'],
+  ['Twin-factories', 'Twin factories', 'blueprint-book'],
+  ['First-oil', 'First oil', 'plastic-bar'],
+  ['Nauvis-book', 'Nauvis book', 'blueprint-book'],
+  ['Red-chips-45', 'Red circuits · 45/min', 'advanced-circuit'],
+  ['Red-chips-medium', 'Red circuits · 225/min', 'advanced-circuit'],
+].map(([name, title, icon]) => ({ name, title, icon }))
 let timer,
   saver,
-  library = [
-    'Science-four',
-    'Research-165',
-    'Plastic-max',
-    'Coal-west',
-    'Coal-west-single',
-    'Twin-factories',
-    'First-oil',
-    'Nauvis-book',
-    'Red-chips-45',
-    'Red-chips-medium',
-  ].map((name) => ({ name })),
   index = {}
 function toast(text) {
   clearTimeout(timer)
@@ -556,18 +557,6 @@ function shelf(list) {
     /* storage unavailable */
   }
   const docs = Object.entries(index).sort((a, b) => b[1].time - a[1].time)
-  const aliases = {
-    'Science-four': 'Twin science · 90/min each',
-    'Research-165': 'Research · 165 labs',
-    'Plastic-max': 'Plastic · Three wells',
-    'Coal-west': 'Coal · Two west exits',
-    'Coal-west-single': 'Coal · One west exit',
-    'Twin-factories': 'Twin factories',
-    'First-oil': 'First oil',
-    'Red-chips-45': 'Red circuits · 45/min',
-    'Red-chips-medium': 'Red circuits · 225/min',
-    'Nauvis-book': 'Nauvis book',
-  }
   list.innerHTML =
     (docs.length ? '<h3>My blueprints</h3>' : '') +
     docs
@@ -588,24 +577,7 @@ function shelf(list) {
       .join('') +
     '<h3>From the workshop</h3>' +
     row('electronic-circuit', 'Green circuits', '', 'id="startTemplate"') +
-    library
-      .map(({ name }, i) =>
-        row(
-          name === 'Research-165'
-            ? 'lab'
-            : name.startsWith('Coal-')
-              ? 'coal'
-              : name === 'First-oil' || name === 'Plastic-max'
-                ? 'plastic-bar'
-                : name.includes('Red-chips')
-                  ? 'advanced-circuit'
-                  : 'blueprint-book',
-          aliases[name] || name,
-          '',
-          'data-example="' + i + '"',
-        ),
-      )
-      .join('')
+    library.map(({ title, icon }, i) => row(icon, title, '', 'data-example="' + i + '"')).join('')
   for (const b of list.querySelectorAll('[data-draft]'))
     b.onclick = () => {
       const id = docs[b.dataset.draft][0]

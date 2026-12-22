@@ -124,6 +124,28 @@ export function production(root, bp, settings = {}) {
       },
     }
   }
+  const steelPerSet = 1.25
+  if (bp.label === 'Steel | Small factory') {
+    const furnaces = bp.entities?.filter((e) => e.name === 'steel-furnace').length || 0
+    // 16 seconds at speed 2. Each cycle burns 8 s × 90 kW out of 4 MJ per coal.
+    const cap = min(furnaces / 8, 30 / 5)
+    return model(
+      'steel',
+      'Steel plates',
+      'steel-plate',
+      cap,
+      [field('Iron plates', 5), field('Coal', 0.18)],
+      {
+        details: (rate) => {
+          const spare = rate * 60 - 90 * steelPerSet
+          return [
+            ['Steel furnaces', furnaces, ''],
+            [spare < 0 ? 'Science shortfall' : 'After twin science', Math.abs(spare), '/min'],
+          ]
+        },
+      },
+    )
+  }
   if (book.length === 3 && book.some((p) => p.label === 'Site | Twin science')) {
     // One matched set is one of each color. The engine belt is internal.
     const all = machines(book)
@@ -144,7 +166,7 @@ export function production(root, bp, settings = {}) {
       30 / 15, // one red belt of iron
     )
     const inputs = [
-      field('Steel plates', 1.25),
+      field('Steel plates', steelPerSet),
       field('Copper plates', 1.5),
       field('Iron plates', 15),
       field('Coal', 5),

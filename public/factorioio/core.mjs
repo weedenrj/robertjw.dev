@@ -266,6 +266,11 @@ export function ports(bp) {
     add(42.5, 24.5, ['military-science-pack', 'chemical-science-pack'], 'right', true, 0.87, -0.62)
     add(42.5, 25.5, ['automation-science-pack', 'logistic-science-pack'], 'right', true, 0.87, 0.62)
   }
+  if (bp.label === 'Steel | Small factory' && b.w === 32 && b.h === 23) {
+    add(0.5, 2.5, 'iron-plate')
+    add(0.5, 6.5, 'coal')
+    add(31.5, 17.5, 'steel-plate', 'right', true)
+  }
   if (bp.label === 'Research | 165 labs' && b.w === 47 && b.h === 46) {
     add(0.5, 36.5, ['chemical-science-pack', 'military-science-pack'])
     add(0.5, 41.5, ['logistic-science-pack', 'automation-science-pack'])
