@@ -1,5 +1,5 @@
 // Unmoduled recipe limits for the workshop layouts. No simulation of inserter or lane timing.
-import { pages } from './core.mjs'
+import { isBrickFloor, pages } from './core.mjs'
 
 const green = 'electronic-circuit'
 const red = 'advanced-circuit'
@@ -127,15 +127,12 @@ export function production(root, bp, settings = {}) {
   const steelPerSet = 1.25
   const bricksPerSet = 5
   const brickFloor =
-    bp.label === 'Site | Stone to brick'
-      ? book.find((p) => p.label === 'Brick | Small factory')
-      : bp.label === 'Brick | Small factory'
-        ? bp
-        : null
+    bp.label === 'Site | Stone to brick' ? book.find(isBrickFloor) : isBrickFloor(bp) ? bp : null
   if (brickFloor || bp.label === 'Steel | Small factory') {
-    const furnaces =
-      (brickFloor || bp).entities?.filter((e) => e.name === 'steel-furnace').length || 0
-    // Steel furnaces run at speed 2 and burn 90 kW. Each coal supplies 4 MJ.
+    const electric = brickFloor?.label === 'Brick | Electric furnaces'
+    const machine = electric ? 'electric-furnace' : 'steel-furnace'
+    const furnaces = (brickFloor || bp).entities?.filter((e) => e.name === machine).length || 0
+    // Both furnace types run at speed 2. Steel furnaces burn 90 kW at 4 MJ per coal.
     const seconds = brickFloor ? 1.6 : 8
     const cost = brickFloor ? 2 : 5
     // Both mine exits share one upstream red belt.
@@ -147,13 +144,17 @@ export function production(root, bp, settings = {}) {
       cap,
       [
         field(brickFloor ? 'Stone (both belts)' : 'Iron plates', cost),
-        field('Coal', (seconds * 90) / 4000),
+        ...(electric ? [] : [field('Coal', (seconds * 90) / 4000)]),
       ],
       {
         details: (rate) => {
           const spare = rate * 60 - 90 * (brickFloor ? bricksPerSet : steelPerSet)
           return [
-            ['Steel furnaces', furnaces, ''],
+            [electric ? 'Electric furnaces' : 'Steel furnaces', furnaces, ''],
+            // 180 kW per active furnace plus a constant 6 kW each, excluding inserters.
+            ...(electric
+              ? [['Furnace power', (rate * seconds * 180 + furnaces * 6) / 1000, 'MW']]
+              : []),
             [spare < 0 ? 'Science shortfall' : 'After twin science', Math.abs(spare), '/min'],
           ]
         },

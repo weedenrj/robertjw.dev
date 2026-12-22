@@ -85,7 +85,7 @@ const getScene = () => ({
 })
 const { view, paint, invalidate } = renderer(canvas, getScene)
 const library = [
-  ['Brick-small', 'Stone bricks · Small factory', 'stone-brick'],
+  ['Brick-small', 'Stone bricks · Electric · Factory 1', 'stone-brick'],
   ['Steel-small', 'Steel · Small factory · 360/min', 'steel-plate'],
   ['Science-four', 'Twin science · 90/min each', 'blueprint-book'],
   ['Research-165', 'Research · 165 labs', 'lab'],

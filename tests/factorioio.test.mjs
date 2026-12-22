@@ -592,7 +592,7 @@ test('brick Factory 1 overlaps the two southbound mine exits and its pole', asyn
     if (e.name === 'fast-transport-belt') assert.equal(overlap.direction, 8)
   }
   const grid = verifyTiles(floor)
-  assert.deepEqual(bounds(floor), { x: 9, y: -1, w: 16, h: 32 })
+  assert.deepEqual(bounds(floor), { x: 3, y: -1, w: 25, h: 32 })
   for (const p of [site, floor])
     assert.deepEqual(
       ports(p).map((m) => [m.id, m.output]),
@@ -600,61 +600,72 @@ test('brick Factory 1 overlaps the two southbound mine exits and its pole', asyn
         ['stone', false],
         ['stone', false],
         ['stone-brick', true],
-        ['coal', false],
       ],
     )
-  for (const [outerX, innerX, dir] of [
-    [1.5, 20.5, 8],
-    [2.5, 24.5, 0],
+  for (const [x, insideX] of [
+    [1.5, 20.5],
+    [2.5, 24.5],
   ]) {
-    for (const [edge, inner, direction] of [
-      [-4.5, -0.5, 8],
-      [4.5, 30.5, dir],
-    ]) {
-      assert.equal(outside.hit({ x: outerX, y: edge }).direction, direction)
-      assert.equal(grid.hit({ x: innerX, y: inner }).direction, direction)
-    }
+    assert.equal(outside.hit({ x, y: -4.5 }).direction, 8)
+    assert.equal(grid.hit({ x: insideX, y: -0.5 }).direction, 8)
   }
+  assert.equal(outside.hit({ x: 1.5, y: 4.5 }).direction, 8)
+  assert.equal(grid.hit({ x: 20.5, y: 30.5 }).direction, 8)
+  assert.ok(!outside.hit({ x: 2.5, y: 4.5 }))
+  assert.ok(!grid.hit({ x: 24.5, y: 30.5 }))
   const loads = new Map(
-    floor.entities.filter((e) => e.name === 'steel-furnace').map((e) => [e, []]),
+    floor.entities.filter((e) => e.name === 'electric-furnace').map((e) => [e, []]),
   )
   assert.equal(loads.size, 24)
+  assert.equal(floor.entities.filter((e) => e.name === 'steel-furnace').length, 0)
   for (const e of floor.entities.filter((e) => e.name.endsWith('inserter'))) {
+    assert.equal(e.name, 'fast-inserter')
     const { x, y } = e.position
-    const dx = (e.direction === 12 ? 1 : -1) * (e.name === 'fast-inserter' ? 1 : 2)
+    const dx = e.direction === 12 ? 1 : -1
     const from = grid.hit({ x: x - dx, y }),
       to = grid.hit({ x: x + dx, y })
     if (loads.has(to)) {
       assert.equal(from.name, 'fast-transport-belt')
-      loads.get(to).push(from.direction === 8 ? 'stone' : 'coal')
+      assert.ok([9.5, 21.5].includes(from.position.x))
+      loads.get(to).push('stone')
     } else {
-      assert.equal(to.position.x, 15.5)
+      assert.ok([3.5, 15.5, 27.5].includes(to.position.x))
       assert.equal(to.direction, 8)
       loads.get(from).push('brick')
     }
   }
-  for (const items of loads.values()) assert.deepEqual(items.sort(), ['brick', 'coal', 'stone'])
+  for (const items of loads.values()) assert.deepEqual(items.sort(), ['brick', 'stone'])
 })
 
-test('brick book shares the mine limit, fuel consumption and science demand across pages', async () => {
+test('electric brick book shares the mine limit, furnace draw and science demand across pages', async () => {
   const root = await read('Brick-small.txt')
   const [site, floor] = pages(root)
   for (const bp of [site, floor]) {
     const model = production(root, bp)
-    assert.deepEqual(model.fields, [
-      ['Stone (both belts)', 30],
-      ['Coal', 0.54],
-    ])
+    assert.deepEqual(model.fields, [['Stone (both belts)', 30]])
     assert.equal(evaluate(model).rate * 60, 900)
-    const quarry = evaluate(model, [16, 0.288])
+    const quarry = evaluate(model, [16])
     assert.equal(quarry.rate * 60, 480)
     assert.deepEqual(quarry.details.at(-1), ['After twin science', 30, '/min'])
-    assert.equal(evaluate(model, [30, 0.27]).limit, 'Coal')
-    assert.equal(evaluate(model, [30, 0]).rate, 0)
+    assert.deepEqual(quarry.details.at(-2), ['Furnace power', 2.448, 'MW'])
+    assert.equal(evaluate(model, [0]).rate, 0)
   }
   floor.entities.splice(
-    floor.entities.findIndex((e) => e.name === 'steel-furnace'),
+    floor.entities.findIndex((e) => e.name === 'electric-furnace'),
     1,
   )
   assert.equal(evaluate(production(root, site)).rate, 23 / 1.6)
+})
+
+test('saved brick floors with steel furnaces still use their original fuel calculation', () => {
+  const root = empty('Brick | Small factory')
+  const b = root.blueprint
+  b.entities = Array.from({ length: 24 }, () => ({ name: 'steel-furnace' }))
+  const model = production(root, b)
+  assert.deepEqual(model.fields, [
+    ['Stone (both belts)', 30],
+    ['Coal', 0.54],
+  ])
+  assert.equal(evaluate(model, [30, 0.27]).limit, 'Coal')
+  assert.equal(evaluate(model, [30, 0]).rate, 0)
 })

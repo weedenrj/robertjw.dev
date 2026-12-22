@@ -1,5 +1,5 @@
 import { planGoal, parseGoal } from './goals.mjs'
-import { label } from './core.mjs'
+import { isBrickFloor, label } from './core.mjs'
 import { glyph } from './icons.mjs'
 import { production, evaluate, isMine } from './rates.mjs'
 import { itemIcon } from './art.mjs'
@@ -94,7 +94,7 @@ export function showRates({
   const four =
     root.blueprint_book?.blueprints?.length === 3 &&
     root.blueprint_book.blueprints.some((p) => p.blueprint?.label === 'Site | Twin science')
-  const brick = bp.label === 'Site | Stone to brick' || bp.label === 'Brick | Small factory'
+  const brick = bp.label === 'Site | Stone to brick' || isBrickFloor(bp)
   const key = four ? 'four' : twins ? 'pair' : brick ? 'brick' : 'page' + page
   const prefs = (preferences[key] ??= {})
   const model = production(root, bp, prefs)
@@ -283,9 +283,9 @@ export function showRates({
   el('#resetRate').onclick = () => reset(crude)
   if (brick)
     el('#quarry').onclick = () => {
-      // 32 electric drills at base speed. Include enough coal for that feed.
+      // 32 electric drills at base speed. Only older brick floors require coal.
       const stone = 32 * 0.5
-      prefs.values = [stone, (stone / 2) * 0.036]
+      prefs.values = fields.length === 1 ? [stone] : [stone, (stone / 2) * 0.036]
       rerender()
       save()
     }

@@ -14,9 +14,9 @@ Rates use base recipes without modules or beacons. They assume full power and wo
 
 ## Workshop
 
-[Stone bricks · Small factory](https://robertjw.dev/factorioio?plan=Brick-small) fits beneath the two-exit mine rotated to face south. Use **Copy book**. Match the Outside page to the final two belts and the pole on their right. Connect power and place [Inside](https://robertjw.dev/factorioio?plan=Brick-small&page=2) on the two rightmost north and south ports of Factory 1. The north pair takes stone. On the south pair, bricks leave on the left and coal enters on the right.
+[Stone bricks · Electric](https://robertjw.dev/factorioio?plan=Brick-small) fits beneath the two-exit mine rotated to face south. Use **Copy book**. Match Outside to the final two belts and the pole on their right. Connect power and align [Inside](https://robertjw.dev/factorioio?plan=Brick-small&page=2) with N3 and N4, the two rightmost north ports of Factory 1. Both take stone. Bricks leave through S3, the first port right of the door. S4 is free.
 
-Both mine exits share 30 stone/s before the last splitter. The 24 steel furnaces use 0.54 coal/s at capacity. In isolated Factorio 2.1.28 tests with Factorissimo 3.12.5, the plant averaged 900 bricks/min at full feed and 480/min with 32 active drills at base speed. Both measurements cover the final six minutes of eight. Use **32 drills** in I/O to compare that supply with the 450 bricks/min needed by twin science.
+In isolated Factorio 2.1.28 and Factorissimo 3.12.5 tests, 24 electric furnaces processed the full 30 stone/s from the shared red belt into 900 bricks/min. The factory averaged 4.99 MW including inserters. With 32 base-speed electric drills, the mine and factory together drew 5.62 MW and produced 480 bricks/min. Both measurements cover the final six minutes of eight. Choose **32 drills** in I/O to see the 30 bricks/min left after twin science. The furnace power figure excludes inserters and drills.
 
 [Steel · Small factory](https://robertjw.dev/factorioio?plan=Steel-small) fits 48 steel furnaces in a Factory 1. Power it outside and align the two upper west ports. W1 takes 30 iron plates/s across both lanes of a red belt. W2 takes 1.08 coal/s. E3 delivers 6 steel plates/s. Prioritize the top west belt of twin science and return spare steel to the bus.
 

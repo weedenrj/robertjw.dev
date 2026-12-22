@@ -160,12 +160,13 @@ export async function decode(text) {
   return root
 }
 
+// Keep previously saved fuel-burning brick floors usable alongside the electric version.
+export function isBrickFloor(bp) {
+  return bp.label === 'Brick | Electric furnaces' || bp.label === 'Brick | Small factory'
+}
+
 export function factoryViews(list) {
-  if (
-    list.length === 2 &&
-    list[0].label === 'Site | Stone to brick' &&
-    list[1].label === 'Brick | Small factory'
-  )
+  if (list.length === 2 && list[0].label === 'Site | Stone to brick' && isBrickFloor(list[1]))
     return ['Outside', 'Inside']
   if (list.length !== 3) return null
   const [a, b, site] = list.map((p) => p.label)
@@ -277,6 +278,11 @@ export function ports(bp) {
     add(6.5, 0.5, 'stone', 'top', false, 0.77)
     add(5.5, 12.5, 'stone-brick', 'bottom', true, 0.77)
     add(6.5, 12.5, 'coal', 'bottom', false, 0.77)
+  }
+  if (bp.label === 'Brick | Electric furnaces' && b.w === 25 && b.h === 32) {
+    add(17.5, 0.5, 'stone', 'top')
+    add(21.5, 0.5, 'stone', 'top')
+    add(17.5, 31.5, 'stone-brick', 'bottom', true)
   }
   if (bp.label === 'Brick | Small factory' && b.w === 16 && b.h === 32) {
     add(11.5, 0.5, 'stone', 'top')
