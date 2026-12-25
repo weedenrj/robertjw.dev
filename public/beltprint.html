@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beltprint has moved | Robert Weeden</title>
+  <meta name="description" content="Beltprint, the Factorio blueprint editor, now has its own site.">
+  <link rel="canonical" href="https://beltprint.up.railway.app/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <style>
+    main { max-width: 680px; gap: 20px; }
+    h1 { margin: 0; font-size: 2.55rem; }
+    p, ul { margin: 0; }
+    #designs { display: grid; gap: 20px; }
+    #designs[hidden] { display: none; }
+    ul { columns: 2 16rem; padding-left: 1.25rem; }
+    button { justify-self: start; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: var(--bg); font: inherit; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Robert Weeden home"><strong>&lt;RJW</strong>.dev/&gt;</a>
+  </header>
+  <main>
+    <h1>Beltprint has moved</h1>
+    <p>The Factorio blueprint editor has its own site now. It keeps your designs in a library that you and your agents can open anywhere.</p>
+    <p><a class="text-link" id="open" href="https://beltprint.up.railway.app/">Open Beltprint</a></p>
+    <section id="designs" aria-labelledby="yours" hidden>
+      <h2 id="yours"></h2>
+      <ul></ul>
+      <p>Copying puts them in a new library on that site. Only people with the link to a design can open it. The originals stay in this browser.</p>
+      <button type="button"></button>
+      <p role="status"></p>
+    </section>
+  </main>
+  <script type="module">
+    const site = 'https://beltprint.up.railway.app'
+    const prefix = 'rjw.factorio.v1.'
+    const read = key => JSON.parse(localStorage.getItem(prefix + key))
+    const goal = new URLSearchParams(location.search).get('goal')
+    const next = site + (goal ? '/new?goal=' + encodeURIComponent(goal) : '/')
+    document.querySelector('#open').href = next
+
+    // Oldest first, so the new library lists them in the same order.
+    let designs = []
+    try {
+      designs = Object.entries(read('index') ?? {})
+        .map(([id, { name, time }]) => ({ id, name, time }))
+        .sort((a, b) => a.time - b.time)
+    } catch {
+      // Nothing readable is left here.
+    }
+    // The old library added these two itself, a millisecond apart. An edit would have changed the time.
+    const [first, second] = designs
+    const untouched = designs.length === 2 && second.time - first.time === 1 &&
+      first.name === 'Green circuits' && second.name === 'Starter book'
+
+    if (!designs.length || untouched) location.replace(next)
+    else {
+      const section = document.querySelector('#designs')
+      const button = section.querySelector('button')
+      const status = section.querySelector('[role=status]')
+      const count = n => n + (n === 1 ? ' design' : ' designs')
+      section.querySelector('h2').textContent = `This browser has ${count(designs.length)} from the old editor`
+      section.querySelector('ul').append(...designs.map(({ name }) => {
+        const item = document.createElement('li')
+        item.textContent = name
+        return item
+      }))
+      button.textContent = localStorage.getItem(prefix + 'copied') ? 'Copy them again' : 'Copy them to the new site'
+      section.hidden = false
+
+      // The key opens the new library. Another try goes on with the same one.
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz234567'
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => letters[byte % 58]).join('')
+      let left = designs
+      let busy = false
+      button.addEventListener('click', async () => {
+        if (busy) return
+        busy = true
+        const failed = []
+        for (const design of left) {
+          status.textContent = `Copying “${design.name}”…`
+          try {
+            const { root, preferences } = read(design.id) ?? {}
+            if (!root) throw Error('Its saved data can’t be read.')
+            const response = await fetch(site + '/api/designs', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ string: JSON.stringify(root), preferences }),
+            }).catch(() => null)
+            if (!response) throw Error('Beltprint could not be reached.')
+            if (!response.ok) throw Error((await response.json().catch(() => null))?.error ?? 'Beltprint did not answer.')
+          } catch (error) {
+            failed.push({ ...design, reason: error.message })
+          }
+        }
+        busy = false
+        left = failed
+        if (failed.length < designs.length) document.querySelector('#open').href = site + '/#key=' + key
+        if (!failed.length) {
+          localStorage.setItem(prefix + 'copied', '1')
+          location.assign(site + '/#key=' + key)
+          return
+        }
+        const same = failed.every(({ reason }) => reason === failed[0].reason)
+        status.textContent = `${designs.length - failed.length} of ${count(designs.length)} copied. ` +
+          (same ? failed[0].reason : failed.map(({ name, reason }) => `“${name}”: ${reason}`).join(' '))
+        button.textContent = 'Try the rest again'
+      })
+    }
+  </script>
+</body>
+</html>

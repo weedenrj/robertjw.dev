@@ -1,9 +1,8 @@
-import { readdir, realpath } from 'node:fs/promises'
-import { mkdirSync, watch } from 'node:fs'
+import { realpath } from 'node:fs/promises'
+import { watch } from 'node:fs'
 
 const dev = Bun.argv.includes('--dev')
 const root = await realpath(import.meta.dir + '/public')
-const designs = import.meta.dir + '/designs'
 const redirects = new Map([
   ['/index.html', '/'],
   ['/resume/index.html', '/resume/'],
@@ -52,21 +51,11 @@ const server = Bun.serve({
     if (dev && path === '/__dev.js') return new Response(Bun.file(import.meta.dir + '/dev.js'))
     if (dev && path === '/__updates' && req.headers.get('origin') === url.origin && server.upgrade(req)) return
 
-    if (['/factorioio', '/factorioio/', '/factorioio/index.html', '/beltprint/'].includes(path)) {
+    // Beltprint has its own site. This page brings designs saved in the browser along.
+    if (/^\/(factorioio(\/.*)?|beltprint\/|beltprint\.html)$/.test(path)) {
       return Response.redirect('/beltprint' + url.search, 308)
     }
-    if (dev && path === '/__designs') {
-      const files = await readdir(designs, { withFileTypes: true })
-      const names = files.filter(f => f.isFile() && /^[\w-]+\.txt$/.test(f.name))
-        .map(f => f.name.slice(0, -4)).sort()
-      return Response.json(names, { headers: { 'Cache-Control': 'no-store' } })
-    }
-    if (dev && /^\/__designs\/[\w-]+\.txt$/.test(path)) {
-      const file = await realpath(designs + path.slice('/__designs'.length)).catch(() => null)
-      if (file?.startsWith(designs + '/')) return new Response(Bun.file(file))
-      return new Response('Design not found', { status: 404 })
-    }
-    if (path === '/beltprint') path = '/factorioio/index.html'
+    if (path === '/beltprint') path = '/beltprint.html'
     if (path.endsWith('/')) path += 'index.html'
     const file = await realpath(root + path).catch(() => null)
     if (file?.startsWith(root + '/')) {
@@ -99,10 +88,6 @@ const server = Bun.serve({
 })
 
 if (dev) {
-  mkdirSync(designs, { recursive: true })
-  watch(designs, (_, file) => {
-    if (file?.endsWith('.txt')) server.publish('changes', '/__designs/' + file)
-  })
   watch(root, { recursive: true }, (_, file) => {
     if (file) server.publish('changes', '/' + file)
   })

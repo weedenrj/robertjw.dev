@@ -7,14 +7,5 @@ updates.onmessage = async ({ data: path }) => {
     }
     return
   }
-  const design = path.match(/^\/__designs\/([\w-]+)\.txt$/)
-  if (design) {
-    const response = await fetch(path, { cache: 'no-store' })
-    if (response.ok) window.dispatchEvent(new CustomEvent('blueprint', {
-      detail: { name: design[1], text: await response.text() },
-    }))
-  } else if (/\.(html|m?js)$/.test(path)) {
-    window.dispatchEvent(new Event('before-reload'))
-    location.reload()
-  }
+  if (/\.(html|m?js)$/.test(path)) location.reload()
 }

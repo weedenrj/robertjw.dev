@@ -41,8 +41,8 @@ Robert takes on defined projects alongside his full-time role as a Staff Softwar
 
 ## Beltprint
 
-- [Beltprint](https://www.robertjw.dev/beltprint) is Robert Weeden’s free, open-source Factorio 2.x blueprint editor and production calculator, formerly called Factorio IO. Players can set a production target, estimate ingredient rates and machine counts, edit layouts and export blueprint strings or books to Factorio. Drafts stay in the browser.
-- [Editor guide](https://www.robertjw.dev/factorioio/README.md) covers production estimates, keyboard controls and exporting saved designs.
+- [Beltprint](https://beltprint.up.railway.app/) is Robert Weeden’s free, open-source blueprint editor and library for Factorio 2.x, formerly called Factorio IO. Players set a production target, check rates and machine counts, edit the layout and copy the blueprint string into Factorio. Agents get the same tools over MCP at `https://beltprint.up.railway.app/mcp`.
+- [Beltprint source](https://github.com/weedenrj/Beltprint): React and TypeScript code of the editor, its server and its agent tools.
 
 ## Writing
 
