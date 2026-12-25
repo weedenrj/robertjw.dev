@@ -1,6 +1,0 @@
-[build]
-builder = "RAILPACK"
-
-[deploy]
-startCommand = "bun start"
-healthcheckPath = "/"
