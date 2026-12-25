@@ -19,6 +19,8 @@ Use `bun start` to check production behavior on port 8080. `server.ts` handles s
 
 Railway hosts the `website` service and checks `/` on deployment. Pushes to `main` trigger deployment. Manual deployment uses `railway up --service website` from the linked project. Vercel manages DNS.
 
+`.railway/railway.ts` holds the website's Railway settings. Pushing a change to it does nothing on its own. Run `bun add --no-save railway`, check the result of `railway config plan`, then run `railway config apply`. A new clone needs `railway link` first. The masonry service shares the project and must never appear in a plan.
+
 ## ImprovMX email forwarding
 
 `hello@robertjw.dev` forwards to Rob's personal inbox through ImprovMX's free plan. The account and destination are private; public HTML, structured data, `llms.txt`, and the PDF resume use the alias. DNS remains at Vercel, with MX priorities 10 and 20 pointing to `mx1.improvmx.com` and `mx2.improvmx.com`, and the root TXT record `v=spf1 include:spf.improvmx.com ~all`. There is no catch-all alias.
