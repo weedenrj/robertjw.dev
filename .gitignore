@@ -4,4 +4,5 @@
 
 node_modules/
 
+# Private Beltprint drafts from before it moved
 /designs/
